@@ -49,6 +49,25 @@ RSpec.describe ConsumerApp do
         expect(forem_consumer_app.operational?).to be(false)
       end
     end
+
+    context "with the CareerPolitics Android app" do
+      let(:careerpolitics_app) do
+        create(:consumer_app, app_bundle: ConsumerApp::CAREERPOLITICS_ANDROID_BUNDLE, platform: :android,
+               auth_key: nil)
+      end
+
+      it "falls back to RPUSH_FCM_JSON when no auth_key is stored" do
+        allow(ApplicationConfig).to receive(:[]).with("RPUSH_FCM_JSON").and_return('{"project_id":"cp"}')
+        expect(careerpolitics_app.auth_credentials).to eq('{"project_id":"cp"}')
+        expect(careerpolitics_app.operational?).to be(true)
+      end
+
+      it "prefers a stored auth_key" do
+        app = build(:consumer_app, app_bundle: ConsumerApp::CAREERPOLITICS_ANDROID_BUNDLE, platform: :android,
+                    auth_key: '{"project_id":"db"}')
+        expect(app.auth_credentials).to eq('{"project_id":"db"}')
+      end
+    end
   end
 
   describe "after an update" do

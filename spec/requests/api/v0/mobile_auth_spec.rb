@@ -9,7 +9,7 @@ RSpec.describe "Api::V0::MobileAuth", type: :request do
   before do
     allow(JWT).to receive(:encode).and_return(valid_jwt)
     allow(::Authentication::Authenticator).to receive(:call).and_return(user)
-    
+
     allow(Settings::Authentication).to receive(:google_oauth2_key).and_return("google_client_id")
     allow(Settings::Authentication).to receive(:github_key).and_return("github_client_id")
     allow(Settings::Authentication).to receive(:github_secret).and_return("github_secret")
@@ -42,11 +42,11 @@ RSpec.describe "Api::V0::MobileAuth", type: :request do
 
         it "authenticates the user successfully and issues aligned jwt and remember_user_token cookies" do
           post "/api/auth/mobile_exchange", params: { provider: "google_oauth2", access_token: valid_access_token }
-          
+
           expect(response).to have_http_status(:ok)
           expect(response.headers["Cache-Control"]).to include("no-store")
           expect(JSON.parse(response.body)["jwt"]).to eq(valid_jwt)
-          
+
           # Assert cookies are present and attributes are properly set (httponly)
           set_cookie_header = Array(response.headers["Set-Cookie"]).join("\n")
           expect(set_cookie_header).to be_present
@@ -136,6 +136,130 @@ RSpec.describe "Api::V0::MobileAuth", type: :request do
       end
     end
 
+    describe "Google ID token (Android Credential Manager)" do
+      let(:id_token) { "eyJ.valid.id_token" }
+      let(:id_token_claims) do
+        {
+          iss: "https://accounts.google.com",
+          aud: "google_client_id",
+          sub: "12345",
+          email: user.email,
+          email_verified: "true",
+          exp: 1.hour.from_now.to_i.to_s
+        }
+      end
+
+      def stub_id_tokeninfo(claims, status: 200)
+        stub_request(:get, "https://oauth2.googleapis.com/tokeninfo?id_token=#{id_token}")
+          .to_return(status: status, body: claims.to_json)
+      end
+
+      def exchange_id_token
+        post "/api/auth/mobile_exchange", params: { provider: "google_oauth2", id_token: id_token }
+      end
+
+      context "with a valid ID token intended for Forem" do
+        before { stub_id_tokeninfo(id_token_claims) }
+
+        it "authenticates the user and sets the session cookies" do
+          exchange_id_token
+
+          expect(response).to have_http_status(:ok)
+          expect(response.parsed_body["jwt"]).to eq(valid_jwt)
+          set_cookie_header = Array(response.headers["Set-Cookie"]).join("\n")
+          expect(set_cookie_header).to match(/remember_user_token=/)
+          expect(set_cookie_header).to match(/forem_user_signed_in=true/)
+        end
+
+        it "passes the Google subject and email to the authenticator without storing the ID token" do
+          exchange_id_token
+
+          expect(Authentication::Authenticator).to have_received(:call) do |auth_payload|
+            expect(auth_payload.provider).to eq("google_oauth2")
+            expect(auth_payload.uid).to eq("12345")
+            expect(auth_payload.info.email).to eq(user.email)
+            expect(auth_payload.credentials.token).to be_nil
+          end
+        end
+
+        it "passes the profile name and picture so a new user can be created" do
+          stub_id_tokeninfo(id_token_claims.merge(name: "Ada Lovelace", picture: "https://lh3.googleusercontent.com/a/x"))
+          exchange_id_token
+
+          expect(Authentication::Authenticator).to have_received(:call) do |auth_payload|
+            expect(auth_payload.info.name).to eq("Ada Lovelace")
+            expect(auth_payload.info.image).to eq("https://lh3.googleusercontent.com/a/x")
+          end
+        end
+
+        it "falls back to the email's local part when the token has no name" do
+          exchange_id_token
+
+          expect(Authentication::Authenticator).to have_received(:call) do |auth_payload|
+            expect(auth_payload.info.name).to eq(user.email.split("@").first)
+          end
+        end
+
+        it "accepts the issuer without the https:// prefix" do
+          stub_id_tokeninfo(id_token_claims.merge(iss: "accounts.google.com"))
+          exchange_id_token
+          expect(response).to have_http_status(:ok)
+        end
+      end
+
+      context "with an ID token for another app (Confused Deputy)" do
+        before { stub_id_tokeninfo(id_token_claims.merge(aud: "malicious_app_id")) }
+
+        it "rejects the login" do
+          exchange_id_token
+          expect(response).to have_http_status(:unauthorized)
+          expect(response.parsed_body["error"]).to eq("Token audience mismatch")
+          expect(Authentication::Authenticator).not_to have_received(:call)
+        end
+      end
+
+      context "with an ID token from another issuer" do
+        before { stub_id_tokeninfo(id_token_claims.merge(iss: "https://evil.example")) }
+
+        it "rejects the login" do
+          exchange_id_token
+          expect(response).to have_http_status(:unauthorized)
+          expect(response.parsed_body["error"]).to eq("Token issuer mismatch")
+        end
+      end
+
+      context "with an expired ID token" do
+        before { stub_id_tokeninfo(id_token_claims.merge(exp: 1.minute.ago.to_i.to_s)) }
+
+        it "rejects the login" do
+          exchange_id_token
+          expect(response).to have_http_status(:unauthorized)
+          expect(response.parsed_body["error"]).to eq("Token expired")
+        end
+      end
+
+      context "with an ID token whose email is not verified" do
+        before { stub_id_tokeninfo(id_token_claims.merge(email_verified: "false")) }
+
+        it "rejects the login without authenticating anyone" do
+          exchange_id_token
+          expect(response).to have_http_status(:unauthorized)
+          expect(response.parsed_body["error"]).to eq(I18n.t("api.v0.mobile_auth_controller.email_not_verified"))
+          expect(Authentication::Authenticator).not_to have_received(:call)
+        end
+      end
+
+      context "when Google rejects the ID token" do
+        before { stub_id_tokeninfo({ error: "invalid_token" }, status: 400) }
+
+        it "returns unauthorized" do
+          exchange_id_token
+          expect(response).to have_http_status(:unauthorized)
+          expect(response.parsed_body["error"]).to eq("Invalid ID token")
+        end
+      end
+    end
+
     describe "GitHub OAuth" do
       def stub_github_email_lookup(emails, user_id: 67_890, login: nil)
         stub_request(:post, "https://api.github.com/applications/github_client_id/token")
@@ -161,7 +285,7 @@ RSpec.describe "Api::V0::MobileAuth", type: :request do
               headers: { 'Authorization' => basic_auth_header }
             )
             .to_return(status: 200, body: {}.to_json)
-            
+
           stub_request(:get, "https://api.github.com/user")
             .with(headers: { 'Authorization' => "token #{valid_access_token}" })
             .to_return(status: 200, body: { id: 67890, email: user.email }.to_json)
@@ -260,7 +384,7 @@ RSpec.describe "Api::V0::MobileAuth", type: :request do
           stub_request(:get, "https://graph.facebook.com/debug_token")
             .with(query: hash_including("access_token" => "fb_app_id|fb_secret", "input_token" => valid_access_token))
             .to_return(status: 200, body: { data: { app_id: "fb_app_id", is_valid: true } }.to_json)
-            
+
           stub_request(:get, "https://graph.facebook.com/me")
             .with(query: hash_including("access_token" => valid_access_token))
             .to_return(status: 200, body: { id: "55555", email: user.email }.to_json)
@@ -292,7 +416,7 @@ RSpec.describe "Api::V0::MobileAuth", type: :request do
         before do
           stub_request(:post, "https://api.twitter.com/2/oauth2/token")
             .to_return(status: 200, body: { access_token: "exchanged_twitter_token" }.to_json)
-            
+
           stub_request(:get, "https://api.twitter.com/2/users/me?user.fields=profile_image_url")
             .with(headers: { 'Authorization' => 'Bearer exchanged_twitter_token' })
             .to_return(status: 200, body: { data: { id: 11111, email: user.email } }.to_json)
@@ -304,13 +428,13 @@ RSpec.describe "Api::V0::MobileAuth", type: :request do
         end
       end
     end
-    
+
     describe "MLH Auth Code Flow" do
       context "with a valid code" do
         before do
           stub_request(:post, "https://my.mlh.io/oauth/token")
             .to_return(status: 200, body: { "access_token" => "mlh_mock_token" }.to_json, headers: { 'Content-Type' => 'application/json' })
-            
+
           stub_request(:get, "https://my.mlh.io/api/v3/user.json?access_token=mlh_mock_token")
             .to_return(status: 200, body: { "status" => "OK", "data" => { "email" => user.email, "id" => 123 } }.to_json, headers: { 'Content-Type' => 'application/json' })
         end

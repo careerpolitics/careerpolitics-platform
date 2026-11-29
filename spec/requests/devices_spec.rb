@@ -44,6 +44,81 @@ RSpec.describe "Devices" do
     end
   end
 
+  describe "POST /users/devices/fcm_token" do
+    let(:android_app) { create(:consumer_app, platform: :android, app_bundle: "com.murari.careerpolitics") }
+    let(:params) { { fcm_token: "token-a", app_bundle: android_app.app_bundle, platform: "android" } }
+
+    it "registers the device for the signed-in user" do
+      post fcm_token_devices_path, params: params
+
+      expect(response).to have_http_status(:ok)
+      expect(user.devices.pluck(:token)).to eq(["token-a"])
+      expect(response.parsed_body["device_id"]).to eq(user.devices.first.id)
+    end
+
+    it "keeps one device per token when the same phone registers again" do
+      2.times { post fcm_token_devices_path, params: params }
+
+      expect(Device.where(token: "token-a").count).to eq(1)
+    end
+
+    it "keeps the user's other devices (one row per phone)" do
+      post fcm_token_devices_path, params: params
+      post fcm_token_devices_path, params: params.merge(fcm_token: "token-b")
+
+      expect(user.devices.pluck(:token)).to contain_exactly("token-a", "token-b")
+    end
+
+    it "moves a token registered by a previous user to the current user" do
+      previous_user = create(:user)
+      create(:device, user: previous_user, token: "token-a", consumer_app: android_app, platform: "Android")
+
+      post fcm_token_devices_path, params: params
+
+      expect(previous_user.devices).to be_empty
+      expect(user.devices.pluck(:token)).to eq(["token-a"])
+    end
+
+    it "returns a generic error without internal details on unexpected failures" do
+      allow(ConsumerApp).to receive(:find_or_create_by).and_raise(StandardError, "secret internals")
+
+      post fcm_token_devices_path, params: params
+
+      expect(response).to have_http_status(:internal_server_error)
+      expect(response.body).not_to include("secret internals")
+    end
+  end
+
+  describe "DELETE /users/devices/fcm_token" do
+    let(:android_app) { create(:consumer_app, platform: :android) }
+
+    it "removes every device with that token, without a session" do
+      create(:device, user: user, token: "token-a", consumer_app: android_app, platform: "Android")
+      create(:device, token: "token-b", consumer_app: android_app, platform: "Android")
+      sign_out user
+
+      delete fcm_token_devices_path, params: { fcm_token: "token-a" }
+
+      expect(response).to have_http_status(:no_content)
+      expect(Device.pluck(:token)).to eq(["token-b"])
+    end
+
+    it "requires a token" do
+      delete fcm_token_devices_path
+
+      expect(response).to have_http_status(:bad_request)
+    end
+
+    it "leaves iOS devices alone" do
+      ios_app = create(:consumer_app, platform: :ios)
+      create(:device, user: user, token: "token-a", consumer_app: ios_app, platform: "iOS")
+
+      delete fcm_token_devices_path, params: { fcm_token: "token-a" }
+
+      expect(Device.pluck(:token)).to eq(["token-a"])
+    end
+  end
+
   describe "DELETE /users/devices/:id" do
     let(:device) { create(:device, user: user) }
 

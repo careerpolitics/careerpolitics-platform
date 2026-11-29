@@ -100,12 +100,14 @@ RSpec.describe Authentication::Authenticator, type: :service do
         expect(user.apple_username).to match(/#{info.first_name.downcase}_\w+/)
       end
 
-      it "queues a slack message to be sent for a user whose identity is brand new" do
+      it "does not flag a potential spammer because Apple doesn't report the account's age" do
+        # auth_time is the time of this sign-in, not when the Apple account was created.
         auth_payload.extra.raw_info.id_info.auth_time = 1.minute.ago.to_i
+        allow(Slack::Messengers::PotentialSpammer).to receive(:call)
 
-        sidekiq_assert_enqueued_with(job: Slack::Messengers::Worker) do
-          described_class.call(auth_payload)
-        end
+        described_class.call(auth_payload)
+
+        expect(Slack::Messengers::PotentialSpammer).not_to have_received(:call)
       end
 
       it "records successful identity creation metric" do
@@ -263,6 +265,42 @@ RSpec.describe Authentication::Authenticator, type: :service do
     include_context "spam handling"
 
     include_context "appropriate new user status"
+
+    describe "potential spammer alerts" do
+      before { allow(Slack::Messengers::PotentialSpammer).to receive(:call) }
+
+      it "does not flag a new user whose GitHub account is older than a week" do
+        auth_payload.extra.raw_info.created_at = 2.years.ago.rfc3339
+
+        user = described_class.call(auth_payload)
+
+        expect(user).to be_persisted
+        expect(Slack::Messengers::PotentialSpammer).not_to have_received(:call)
+      end
+
+      it "flags a new user whose GitHub account is brand new, once at sign-up" do
+        auth_payload.extra.raw_info.created_at = 1.minute.ago.rfc3339
+
+        user = described_class.call(auth_payload)
+
+        expect(Slack::Messengers::PotentialSpammer).to have_received(:call).with(user: user).once
+      end
+
+      it "does not flag an existing user signing in again, even with a brand-new GitHub account" do
+        auth_payload.extra.raw_info.created_at = 1.minute.ago.rfc3339
+        described_class.call(auth_payload) # sign-up: flagged
+
+        expect { described_class.call(auth_payload) }.not_to change(User, :count) # login: not flagged again
+        expect(Slack::Messengers::PotentialSpammer).to have_received(:call).once
+      end
+
+      it "does not flag when the account creation date can't be parsed" do
+        auth_payload.extra.raw_info.created_at = "not a date"
+
+        expect { described_class.call(auth_payload) }.to change(User, :count).by(1)
+        expect(Slack::Messengers::PotentialSpammer).not_to have_received(:call)
+      end
+    end
 
     describe "new user" do
       it "extracts the proper data from the auth payload" do
@@ -469,6 +507,19 @@ RSpec.describe Authentication::Authenticator, type: :service do
           described_class.call(auth_payload, current_user: user)
         end.to change(Identity, :count).by(1)
       end
+    end
+  end
+
+  context "when authenticating through Google" do
+    let(:auth_payload) { OmniAuth.config.mock_auth[:google_oauth2].deep_dup }
+
+    it "does not flag a potential spammer on sign-up or login because Google doesn't report the account's age" do
+      allow(Slack::Messengers::PotentialSpammer).to receive(:call)
+
+      expect { described_class.call(auth_payload) }.to change(User, :count).by(1)
+      described_class.call(auth_payload)
+
+      expect(Slack::Messengers::PotentialSpammer).not_to have_received(:call)
     end
   end
 

@@ -1093,6 +1093,10 @@ var instantClick
     if (!("ontouchstart" in document.documentElement)) {
       return
     }
+    // Native apps (ForemWebView user agents) have their own pull-to-refresh
+    if (/ForemWebView/.test(navigator.userAgent)) {
+      return
+    }
 
     var script = document.createElement('script');
     script.src = "<%= javascript_path 'lib/pulltorefresh.js' %>";

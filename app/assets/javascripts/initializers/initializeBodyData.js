@@ -67,7 +67,7 @@ function fetchBaseData() {
             }
           }
 
-          const isForemWebview = navigator.userAgent === 'ForemWebView/1';
+          const isForemWebview = /ForemWebView/.test(navigator.userAgent);
           let isEmbeddedFrame = Boolean(window.frameElement);
           if (!isEmbeddedFrame) {
             try {

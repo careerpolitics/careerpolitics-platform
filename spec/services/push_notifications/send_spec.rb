@@ -112,6 +112,24 @@ RSpec.describe PushNotifications::Send, type: :service do
     end
   end
 
+  it "keeps notifying the other devices when one device fails" do
+    consumer_app = create(:consumer_app)
+    failing_device = create_list(:device, 2, user: user, consumer_app: consumer_app).first
+    mocked_objects = mock_rpush(consumer_app)
+    # rubocop:disable RSpec/AnyInstance
+    allow_any_instance_of(Device).to receive(:create_notification).and_wrap_original do |original, *args|
+      raise ArgumentError, "payload too large" if original.receiver.id == failing_device.id
+
+      original.call(*args)
+    end
+    # rubocop:enable RSpec/AnyInstance
+
+    described_class.call(**params)
+
+    expect(mocked_objects[:rpush_notification]).to have_received(:save!).once
+    sidekiq_assert_enqueued_jobs(1, only: PushNotifications::DeliverWorker)
+  end
+
   it "does create new (RPush) Push Notifications if operational" do
     device = create(:device, user: user)
     mocked_objects = mock_rpush(device.consumer_app)

@@ -6,9 +6,12 @@
 if Rails.env.production? && ENV["ENV_AVAILABLE"] == "true"
   Hypershield.enabled = ENV["ENABLE_HYPERSHIELD"].present?
 
-  # Validate that hypershield schema exists before trying to use it
+  # Validate that hypershield schema exists before trying to use it. Only touch the database
+  # when Hypershield is enabled: this initializer also runs during `assets:precompile`, and
+  # buildpack builds (e.g. Dokploy) receive the runtime env (APP_DOMAIN, an internal
+  # DATABASE_URL) without being able to reach the database.
   begin
-    if ActiveRecord::Base.connection.schema_exists?("hypershield")
+    if Hypershield.enabled && ActiveRecord::Base.connection.schema_exists?("hypershield")
       # Specify the schema to use and columns to show and hide
       Hypershield.schemas = {
         hypershield: {
@@ -44,7 +47,7 @@ if Rails.env.production? && ENV["ENV_AVAILABLE"] == "true"
       # Log SQL statements
       Hypershield.log_sql = false
     end
-  rescue ActiveRecord::NoDatabaseError
-    Rails.logger.error("Hypershield initializer failed to check schema due to NoDatabaseError")
+  rescue ActiveRecord::NoDatabaseError, ActiveRecord::ConnectionNotEstablished => e
+    Rails.logger.error("Hypershield initializer failed to check schema due to #{e.class}")
   end
 end

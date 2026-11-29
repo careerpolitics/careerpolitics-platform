@@ -74,7 +74,8 @@ module Authentication
         verify_expected_user!(user)
 
         first_user = Settings::General.waiting_on_first_user
-        user = if user.nil?
+        new_user = user.nil?
+        user = if new_user
                  find_or_create_user!
                else
                  update_user(user)
@@ -95,7 +96,9 @@ module Authentication
         user.profile_updated_at = Time.current if new_mlh_identity
 
         user.save!
-        flag_spam_user(user) if account_less_than_a_week_old?(user, identity)
+        # Only on sign-up (not every login), and only when the provider reports how old the
+        # account is: an unknown age is not evidence of a brand-new account.
+        flag_spam_user(user) if new_user && account_less_than_a_week_old?(user, identity)
         authed_user = user
       end
 
@@ -367,28 +370,27 @@ module Authentication
 
     def account_less_than_a_week_old?(_user, logged_in_identity)
       user_identity_age = extract_created_at_from_payload(logged_in_identity)
+      return false if user_identity_age.nil?
 
-      # last one is a fallback in case both are nil
       range = 1.week.ago.beginning_of_day..Time.current
       range.cover?(user_identity_age)
     end
 
+    # Returns when the account was created at the provider, or nil when the provider doesn't say.
+    # Only some providers (e.g. GitHub, Twitter, Forem) send `created_at`. Google, Apple, Facebook
+    # and MLH don't, and Apple's `auth_time` is the time of the current sign-in, not the account's age.
     def extract_created_at_from_payload(logged_in_identity)
       # Safely extract raw_info, handling cases where auth_data_dump, extra, or raw_info may be nil
       # This can happen with some OAuth providers like MLH that may not provide raw_info
       auth_data = logged_in_identity.auth_data_dump
-      return Time.current if auth_data.nil? || auth_data.extra.nil?
+      return if auth_data.nil? || auth_data.extra.nil?
 
       raw_info = auth_data.extra.raw_info
-      return Time.current if raw_info.nil?
+      return if raw_info.nil? || raw_info.created_at.blank?
 
-      if raw_info.created_at.present?
-        Time.zone.parse(raw_info.created_at)
-      elsif raw_info.auth_time.present?
-        Time.zone.at(raw_info.auth_time)
-      else
-        Time.current
-      end
+      Time.zone.parse(raw_info.created_at.to_s)
+    rescue ArgumentError
+      nil
     end
 
     def flag_spam_user(user)

@@ -2,39 +2,51 @@ module Api
   module V0
     class MobileAuthController < Api::V0::ApiController
       include Devise::Controllers::Helpers
-      
+
       skip_before_action :verify_authenticity_token, only: :create
-      
+
+      GOOGLE_ID_TOKEN_ISSUERS = %w[accounts.google.com https://accounts.google.com].freeze
+
       def create
         provider = params[:provider]
         access_token = params[:access_token]
         code_verifier = params[:code_verifier]
-        
+        # Android Credential Manager returns a Google ID token rather than an access token
+        id_token = params[:id_token]
+
         unless %w[google_oauth2 github facebook mlh twitter2].include?(provider)
           return render json: { error: 'Unsupported auth provider' }, status: :bad_request
         end
 
         begin
-          extracted_email, extracted_uid, raw_info = verify_provider_token(provider, access_token, code_verifier)
+          extracted_email, extracted_uid, raw_info =
+            verify_provider_token(provider, access_token, code_verifier, id_token)
           provider = 'twitter' if provider == 'twitter2'
         rescue StandardError => e
           Rails.logger.error "Mobile Auth Token Verification Failed: #{e.message}"
           return render json: { error: e.message }, status: :unauthorized
         end
-        
+
         # Step 2: Form an OmniAuth Mock Hash
+        # Providers build new users from info.name / info.image (Google's nickname is derived
+        # from the name), so pass them on; the email's local part stands in for a missing name.
+        raw = raw_info.is_a?(Hash) ? raw_info : {}
         auth_payload = OmniAuth::AuthHash.new({
-          provider: provider,
-          uid: extracted_uid,
-          info: { email: extracted_email },
-          credentials: { token: access_token, secret: '' },
-          extra: { raw_info: raw_info }
-        })
-        
+                                                provider: provider,
+                                                uid: extracted_uid,
+                                                info: {
+                                                  email: extracted_email,
+                                                  name: raw["name"].presence || extracted_email.to_s.split("@").first,
+                                                  image: raw["picture"].presence || raw["avatar_url"]
+                                                },
+                                                credentials: { token: access_token, secret: '' },
+                                                extra: { raw_info: raw_info }
+                                              })
+
         # Step 3: Match Identity to a User
         begin
           @user = ::Authentication::Authenticator.call(auth_payload)
-          
+
           if @user&.persisted?
             response.headers["Cache-Control"] = "no-store"
             response.headers["Surrogate-Control"] = "no-store"
@@ -63,15 +75,15 @@ module Api
             }
 
             jwt_token = Authentication::AuthToken.encode_mobile_api(@user)
-            
+
             session_cookie_options = Rails.application.config.session_options.slice(:domain, :secure, :same_site)
-            
+
             cookies[:jwt] = session_cookie_options.merge(
               value: jwt_token,
               expires: 30.days.from_now,
               httponly: true
             )
-            
+
             render json: { jwt: jwt_token }, status: :ok
           else
             render json: { error: 'Authentication failed' }, status: :unauthorized
@@ -88,10 +100,10 @@ module Api
 
       private
 
-      def verify_provider_token(provider, access_token, code_verifier)
+      def verify_provider_token(provider, access_token, code_verifier, id_token = nil)
         case provider
         when "google_oauth2"
-          verify_google_oauth2(access_token)
+          id_token.present? ? verify_google_id_token(id_token) : verify_google_oauth2(access_token)
         when "github"
           verify_github(access_token)
         when "facebook"
@@ -110,17 +122,50 @@ module Api
           req.params['access_token'] = access_token
         end
         parsed_response = JSON.parse(response.body)
-        
+
         if response.status != 200 || parsed_response["error"].present?
           raise StandardError, 'Invalid access token'
         end
-        
+
+        verify_google_audience_and_email!(parsed_response)
+
+        [parsed_response["email"], parsed_response["sub"], parsed_response]
+      end
+
+      # Google's tokeninfo endpoint checks the ID token's signature and expiry; the
+      # issuer, audience and verified email are checked here.
+      def verify_google_id_token(id_token)
+        response = Faraday.get("https://oauth2.googleapis.com/tokeninfo") do |req|
+          req.options.timeout = 10
+          req.options.open_timeout = 5
+          req.params['id_token'] = id_token
+        end
+        parsed_response = JSON.parse(response.body)
+
+        if response.status != 200 || parsed_response["error"].present?
+          raise StandardError, 'Invalid ID token'
+        end
+
+        unless GOOGLE_ID_TOKEN_ISSUERS.include?(parsed_response["iss"])
+          raise StandardError, 'Token issuer mismatch'
+        end
+
+        if parsed_response["exp"].to_i <= Time.current.to_i
+          raise StandardError, 'Token expired'
+        end
+
+        verify_google_audience_and_email!(parsed_response)
+
+        [parsed_response["email"], parsed_response["sub"], parsed_response]
+      end
+
+      def verify_google_audience_and_email!(parsed_response)
         valid_clients = [
           Settings::Authentication.google_oauth2_key,
           Settings::Authentication.google_ios_key,
           Settings::Authentication.google_android_key
         ].reject(&:blank?)
-        
+
         if !valid_clients.include?(parsed_response["aud"])
           raise StandardError, 'Token audience mismatch'
         end
@@ -130,8 +175,6 @@ module Api
         unless [true, "true"].include?(parsed_response["email_verified"])
           raise StandardError, I18n.t("api.v0.mobile_auth_controller.email_not_verified")
         end
-
-        [parsed_response["email"], parsed_response["sub"], parsed_response]
       end
 
       def verify_github(access_token)
@@ -145,7 +188,7 @@ module Api
           req.headers['Authorization'] = "Basic #{Base64.strict_encode64("#{Settings::Authentication.github_key}:#{Settings::Authentication.github_secret}")}"
           req.body = { access_token: access_token }.to_json
         end
-        
+
         if debug_response.status != 200
           raise StandardError, 'Token invalid or audience mismatch'
         end
@@ -157,14 +200,14 @@ module Api
           req.headers['Accept'] = "application/vnd.github.v3+json"
         end
         parsed_response = JSON.parse(response.body)
-        
+
         if response.status != 200
           raise StandardError, 'Invalid access token'
         end
-        
+
         extracted_email = parsed_response["email"]
         extracted_uid = parsed_response["id"].to_s
-        
+
         if extracted_email.blank?
           emails_response = Faraday.get("https://api.github.com/user/emails") do |req|
             req.options.timeout = 10
@@ -179,7 +222,7 @@ module Api
             extracted_email = primary_email["email"] if primary_email
           end
         end
-        
+
         [extracted_email, extracted_uid, parsed_response]
       end
 
@@ -192,11 +235,11 @@ module Api
           req.params['access_token'] = "#{Settings::Authentication.facebook_key}|#{Settings::Authentication.facebook_secret}"
         end
         debug_parsed = JSON.parse(debug_response.body)
-        
+
         if debug_response.status != 200 || debug_parsed.dig("data", "error").present? || debug_parsed.dig("data", "is_valid") != true
           raise StandardError, 'Invalid access token'
         end
-        
+
         if debug_parsed.dig("data", "app_id") != Settings::Authentication.facebook_key
           raise StandardError, 'Token audience mismatch'
         end
@@ -208,7 +251,7 @@ module Api
           req.params['fields'] = "id,email"
         end
         parsed_response = JSON.parse(response.body)
-        
+
         if response.status != 200 || parsed_response["error"].present?
           raise StandardError, 'Invalid access token'
         end
@@ -228,18 +271,18 @@ module Api
             grant_type: "authorization_code"
           }.to_json
         end
-        
+
         if exchange_response.status != 200
           raise StandardError, 'Token exchange failed'
         end
         access_token_exchanged = JSON.parse(exchange_response.body)["access_token"]
-        
+
         response = Faraday.get("https://my.mlh.io/api/v3/user.json?access_token=#{access_token_exchanged}") do |req|
           req.options.timeout = 10
           req.options.open_timeout = 5
         end
         parsed_response = JSON.parse(response.body)
-        
+
         if response.status != 200 || parsed_response["status"] == "Error"
           raise StandardError, 'Invalid user data'
         end
@@ -260,23 +303,23 @@ module Api
             code_verifier: code_verifier
           })
         end
-        
+
         if exchange_response.status != 200
           raise StandardError, 'Token exchange failed'
         end
         access_token_exchanged = JSON.parse(exchange_response.body)["access_token"]
-        
+
         response = Faraday.get("https://api.twitter.com/2/users/me?user.fields=profile_image_url") do |req|
           req.options.timeout = 10
           req.options.open_timeout = 5
           req.headers['Authorization'] = "Bearer #{access_token_exchanged}"
         end
         parsed_response = JSON.parse(response.body)
-        
+
         if response.status != 200 || parsed_response["errors"].present?
           raise StandardError, 'Invalid user data'
         end
-        
+
         [parsed_response.dig("data", "email"), parsed_response.dig("data", "id").to_s, parsed_response]
       end
     end

@@ -132,24 +132,35 @@ Rpush.reflect do |on|
     )
   end
 
+  on.fcm_invalid_device_token do |_app, _error, device_token|
+    Device.android.where(token: device_token).destroy_all
+  end
+
   # Called when notification delivery failed.
   # Call 'error_code' and 'error_description' on the notification for the cause.
   on.notification_failed do |notification|
-    if notification.error_description == "BadDeviceToken"
-      # When adding new platforms we'll need to check to only clear out devices
-      # scoped to that specific platform. i.e. notification.class.to_s =~ /Apns.+::Notification/
-      Device.ios.where(token: notification.device_token).destroy_all
-    end
+    fcm_notification = notification.is_a?(Rpush::Fcm::Notification)
+
+    # APNs: BadDeviceToken, or 410 Unregistered once the app is uninstalled
+    stale_ios_token = !fcm_notification &&
+                      (%w[BadDeviceToken Unregistered].include?(notification.error_description) ||
+                        notification.error_code.to_i == 410)
+    Device.ios.where(token: notification.device_token).destroy_all if stale_ios_token
+
+    # FCM 404 UNREGISTERED: expected churn, the device was removed in fcm_invalid_device_token
+    stale_fcm_token = fcm_notification && notification.error_code.to_i == 404
 
     transient_transport_failure = notification.error_code.nil? &&
-      notification.error_description.to_s.match?(
-        /Broken pipe|Connection reset|Socket was remotely closed|undefined method ['`]write' for nil/i,
-      )
+                                  notification.error_description.to_s.match?(
+                                    /Broken pipe|Connection reset|Socket was remotely closed|undefined method ['`]write' for nil/i,
+                                    )
 
-    if transient_transport_failure
+    if stale_ios_token || stale_fcm_token
+      Rails.logger.info("[Rpush] Dropped stale device token for notification #{notification.id}")
+    elsif transient_transport_failure
       Rails.logger.warn(
         "[Rpush] Transient transport failure for notification #{notification.id}: #{notification.error_description}",
-      )
+        )
     else
       msg = "error_description: #{notification.error_description}, error_code: #{notification.error_code}"
       Rails.error.report(StandardError.new(msg))
@@ -163,7 +174,7 @@ Rpush.reflect do |on|
         "error_description:#{notification.error_description}",
         "host:#{ENV.fetch('APP_DOMAIN', nil)}",
       ],
-    )
+      )
   end
 
   # Called when the notification delivery failed and only the notification ID

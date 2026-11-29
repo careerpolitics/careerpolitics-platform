@@ -4,6 +4,7 @@ namespace :forem do
   # everything happening here needs to be idempotent.
   task setup: :environment do
     Rake::Task["navigation_links:create"].invoke
+    Rake::Task["consumer_apps:ensure_android"].invoke
   end
 
   task health_check_token: :environment do

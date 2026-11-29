@@ -50,22 +50,29 @@ class Device < ApplicationRecord
     n.save!
   end
 
+  # Data-only message: the Android app always builds the notification itself (channel per
+  # category, grouping, deep link), whether it's in the foreground or background. Without a
+  # `notification` block the system never shows its own copy or needs a `click_action`.
   def android_notification(title, body, payload)
     n = Rpush::Fcm::Notification.new
     n.app = ConsumerApps::RpushAppQuery.call(
       app_bundle: consumer_app.app_bundle,
       platform: platform,
-    )
-    n.registration_ids = [token]
+      )
+    # Rpush's FCM (HTTP v1) client sends and validates `device_token`; `registration_ids`
+    # is the legacy GCM field and leaves the token blank.
+    n.device_token = token
     n.priority = "high"
-    n.content_available = true
-    n.notification = {
-      title: title,
-      body: body,
-      sound: "default",
-      click_action: ".presentation.home.HomeActivity"
-    }
-    n.data = { data: payload }
+    n.data = android_data(title, body, payload)
     n.save!
+  end
+
+  # FCM v1 requires `data` to be a flat map of string values.
+  def android_data(title, body, payload)
+    payload.to_h
+           .transform_keys(&:to_s)
+           .merge("title" => title, "body" => body)
+           .compact
+           .transform_values { |value| value.is_a?(Hash) || value.is_a?(Array) ? value.to_json : value.to_s }
   end
 end
