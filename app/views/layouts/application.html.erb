@@ -138,7 +138,7 @@
       <script data-no-instant>
         (function() {
           const isEmbeddedFrame = window.frameElement || (function() { try { return window.self !== window.top; } catch (e) { return true; } })() || new URLSearchParams(window.location.search).get('mode') === 'embed';
-          if (navigator.userAgent === 'ForemWebView/1' || isEmbeddedFrame) {
+          if (/ForemWebView/.test(navigator.userAgent) || isEmbeddedFrame) {
             document.body.classList.add("hidden-shell");
           }
           <%# Server-rendered billboard scripts run before the deferred application pack defines %>

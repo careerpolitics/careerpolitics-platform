@@ -17,6 +17,10 @@ module PushNotifications
       title = @title || @payload[:title] || @payload["title"]
       relation.find_each do |device|
         device.create_notification(title, @body, @payload)
+      rescue StandardError => e
+        # One bad device (oversized payload, misconfigured app) must not stop the others
+        Rails.logger.error("[PushNotifications] Device #{device.id}: #{e.class}: #{e.message}")
+        Rails.error.report(e, handled: true, context: { device_id: device.id })
       end
 
       # perform_in(30.seconds) is key: The background worker will execute Rpush.push which will send out all

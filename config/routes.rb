@@ -249,6 +249,7 @@ Rails.application.routes.draw do
         resources :devices, only: %i[create destroy] do
           collection do
             post :fcm_token
+            delete :fcm_token, action: :unregister_fcm_token
           end
         end
       end

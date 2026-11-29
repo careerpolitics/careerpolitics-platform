@@ -4,6 +4,7 @@ class ConsumerApp < ApplicationRecord
   FOREM_BUNDLE = "com.forem.app".freeze
   FOREM_APP_PLATFORMS = %w[ios android].freeze
   FOREM_TEAM_ID = "R9SWHSQNV8".freeze
+  CAREERPOLITICS_ANDROID_BUNDLE = "com.murari.careerpolitics".freeze
 
   enum :platform, { android: Device::ANDROID, ios: Device::IOS }
 
@@ -23,6 +24,10 @@ class ConsumerApp < ApplicationRecord
     !forem_app?
   end
 
+  def careerpolitics_android?
+    app_bundle == CAREERPOLITICS_ANDROID_BUNDLE && android?
+  end
+
   # When an error is raised during an attempt to deliver PNs we should catch
   # them, mark the app as active=false and the error logged into `last_error`
   # If the app is marked as active and credentials are available it's likely
@@ -33,12 +38,16 @@ class ConsumerApp < ApplicationRecord
 
   # The Forem apps will get their credentials from an ENV variable, whereas
   # custom PN targets will get their credentials from the auth_key stored in
-  # the DB (configured by the Forem creator).
+  # the DB (configured by the Forem creator). The CareerPolitics Android app is created
+  # by `rake consumer_apps:ensure_android` without an auth_key, so it falls back to the
+  # RPUSH_FCM_JSON service account.
   def auth_credentials
     if forem_app? && ios?
       ApplicationConfig["RPUSH_IOS_PEM"]
     elsif forem_app? && android?
       ApplicationConfig["RPUSH_FCM_JSON"] || ApplicationConfig["RPUSH_FCM_KEY"]
+    elsif careerpolitics_android?
+      auth_key.presence || ApplicationConfig["RPUSH_FCM_JSON"]
     else
       auth_key
     end

@@ -1,5 +1,5 @@
 import { h, Fragment } from 'preact';
-import { useState, useMemo } from 'preact/hooks';
+import { useState, useMemo, useEffect } from 'preact/hooks';
 import PropTypes from 'prop-types';
 import { addSnackbarItem } from '../../Snackbar';
 import { generateMainImage, generateAiImage } from '../actions';
@@ -11,7 +11,7 @@ import { useMediaQuery } from '@components/useMediaQuery';
 import { Button } from '@crayons';
 import { Spinner } from '@crayons/Spinner/Spinner';
 import { DragAndDropZone } from '@utilities/dragAndDrop';
-import { isNativeIOS } from '@utilities/runtime';
+import { isNativeIOS, isNativeAndroid } from '@utilities/runtime';
 
 const NativeIosImageUpload = ({
   extraProps,
@@ -35,16 +35,16 @@ const NativeIosImageUpload = ({
 const ImageOptionsModal = ({ onClose, onUpload, onGenerate, aiAvailable }) => {
   return (
     <div className="crayons-modal crayons-modal--m" data-testid="image-options-modal">
-      <div 
-        className="crayons-modal__box" 
-        role="dialog" 
+      <div
+        className="crayons-modal__box"
+        role="dialog"
         aria-labelledby="image-options-modal-title"
       >
         <div className="crayons-modal__box__header">
           <h2 id="image-options-modal-title" className="crayons-subtitle-2">Add Cover Image</h2>
-          <button 
-            onClick={onClose} 
-            className="crayons-btn crayons-btn--ghost crayons-btn--icon" 
+          <button
+            onClick={onClose}
+            className="crayons-btn crayons-btn--ghost crayons-btn--icon"
             aria-label="Close"
             style={{maxWidth: '60px'}}
             type="button"
@@ -56,8 +56,8 @@ const ImageOptionsModal = ({ onClose, onUpload, onGenerate, aiAvailable }) => {
         </div>
         <div className="crayons-modal__box__body">
           <div className="flex flex-col gap-2">
-            <Button 
-              variant="outlined" 
+            <Button
+              variant="outlined"
               onClick={() => {
                 onUpload();
                 onClose();
@@ -68,8 +68,8 @@ const ImageOptionsModal = ({ onClose, onUpload, onGenerate, aiAvailable }) => {
               Upload Image
             </Button>
             {aiAvailable && (
-              <Button 
-                variant="outlined" 
+              <Button
+                variant="outlined"
                 onClick={() => {
                   onGenerate();
                   onClose();
@@ -108,9 +108,10 @@ const StandardImageUpload = ({
   onImageButtonClick,
   showImageOptionsModal,
   onCloseImageOptionsModal,
+ onNativeUpload,
 }) => {
   const showAiButton = aiAvailable;
-  
+
   if (isUploadingImage) return null;
 
   // Mobile layout: 2 buttons (Image and Video)
@@ -137,6 +138,10 @@ const StandardImageUpload = ({
           <ImageOptionsModal
             onClose={onCloseImageOptionsModal}
             onUpload={() => {
+              if (onNativeUpload) {
+                onNativeUpload();
+                return;
+              }
               // Trigger file input click
               const fileInput = document.getElementById('cover-image-input');
               if (fileInput) {
@@ -159,7 +164,7 @@ const StandardImageUpload = ({
       </Fragment>
     );
   }
-  
+
   // Desktop layout: 3 buttons (Upload, Generate, Video)
   // Hide image buttons if video is selected
   if (videoSourceUrl) {
@@ -188,12 +193,12 @@ const StandardImageUpload = ({
         />
         <span data-testid="tooltip" className="crayons-tooltip__content" style={{minWidth:'190px'}}>
          {coverImageCrop === 'crop' ? `Use a ratio of 1000:${coverImageHeight} ` : 'Minimum 1000px wide '}
-         for best results. 
+         for best results.
         </span>
       </label>
       {showAiButton && (
-        <Button 
-          variant="outlined" 
+        <Button
+          variant="outlined"
           onClick={onGenerateClick}
           className="mr-2 whitespace-nowrap"
           data-testid="generate-ai-image-btn"
@@ -222,18 +227,18 @@ const AiImagePromptModal = ({ onClose, onGenerate, isGenerating, errorMessage })
 
   return (
     <div className="crayons-modal crayons-modal--m" data-testid="ai-prompt-modal">
-      <div 
-        className="crayons-modal__box" 
-        role="dialog" 
+      <div
+        className="crayons-modal__box"
+        role="dialog"
         aria-labelledby="ai-modal-title"
         aria-describedby="ai-modal-desc"
       >
         <div className="crayons-modal__box__header">
           <h2 id="ai-modal-title" className="crayons-subtitle-2">Generate Cover Image with Instructions 🍌</h2>
           {!isGenerating && (
-            <button 
-              onClick={onClose} 
-              className="crayons-btn crayons-btn--ghost crayons-btn--icon" 
+            <button
+              onClick={onClose}
+              className="crayons-btn crayons-btn--ghost crayons-btn--icon"
               aria-label="Close"
               type="button"
             >
@@ -274,8 +279,8 @@ const AiImagePromptModal = ({ onClose, onGenerate, isGenerating, errorMessage })
               </p>
             )}
             <div className="flex gap-2">
-              <Button 
-                type="submit" 
+              <Button
+                type="submit"
                 disabled={isGenerating || !prompt.trim()}
                 data-testid="generate-submit-btn"
               >
@@ -298,9 +303,9 @@ const AiImagePromptModal = ({ onClose, onGenerate, isGenerating, errorMessage })
         <div className="crayons-modal__box__footer" style={{borderTop: '1px solid var(--base-20)', paddingTop: '1rem'}}>
           <p className="color-base-60 fs-s pb-4" style={{paddingLeft: '5%'}}>
             Curious how this works? The Forem codebase is{' '}
-            <a 
-              href="https://github.com/forem/forem/blob/main/app/services/ai/image_generator.rb" 
-              target="_blank" 
+            <a
+              href="https://github.com/forem/forem/blob/main/app/services/ai/image_generator.rb"
+              target="_blank"
               rel="noopener noreferrer"
               className="c-link"
             >
@@ -412,7 +417,7 @@ export const ArticleCoverImage = ({ onMainImageUrlChange, mainImage, coverImageH
   };
 
   const initNativeImagePicker = (e) => {
-    e.preventDefault();
+    e?.preventDefault();
     let options = { action: 'coverImageUpload' };
     if (coverImageCrop === 'crop') {
       options = { ...options, ratio: `1000.0 / ${coverImageHeight}.0`, };
@@ -489,7 +494,14 @@ export const ArticleCoverImage = ({ onMainImageUrlChange, mainImage, coverImageH
     : {};
 
   // Native Bridge messages come through ForemMobile events
-  document.addEventListener('ForemMobile', handleNativeMessage);
+  useEffect(() => {
+    document.addEventListener('ForemMobile', handleNativeMessage);
+    return () => document.removeEventListener('ForemMobile', handleNativeMessage);
+  });
+
+  // The Android picker needs the ForemMobile bridge (mobile pack); without it, use the file input
+  const canUseAndroidPicker =
+    isNativeAndroid('coverUploadMessage') && Boolean(window.ForemMobile);
 
   return (
     <Fragment>
@@ -514,9 +526,9 @@ export const ArticleCoverImage = ({ onMainImageUrlChange, mainImage, coverImageH
                 <img
                   src={videoThumbnail}
                   alt="Video thumbnail"
-                  style={{ 
-                    width: '100%', 
-                    height: '100%', 
+                  style={{
+                    width: '100%',
+                    height: '100%',
                     objectFit: 'cover',
                     objectPosition: 'center',
                     marginRight: '10px',
@@ -561,12 +573,13 @@ export const ArticleCoverImage = ({ onMainImageUrlChange, mainImage, coverImageH
                   }}
                   showImageOptionsModal={showImageOptionsModal}
                   onCloseImageOptionsModal={() => setShowImageOptionsModal(false)}
+                  onNativeUpload={canUseAndroidPicker ? initNativeImagePicker : null}
                 />
               )}
 
               {mainImage && !uploadingImage && (
-                <Button 
-                  variant="ghost-danger" 
+                <Button
+                  variant="ghost-danger"
                   onClick={triggerMainImageRemoval}
                   className="whitespace-nowrap"
                   style={{minHeight: '2.5rem', display: 'inline-flex', alignItems: 'center'}}
@@ -575,8 +588,8 @@ export const ArticleCoverImage = ({ onMainImageUrlChange, mainImage, coverImageH
                 </Button>
               )}
               {videoSourceUrl && !uploadingImage && !mainImage && (
-                <Button 
-                  variant="ghost-danger" 
+                <Button
+                  variant="ghost-danger"
                   onClick={triggerVideoRemoval}
                   className="whitespace-nowrap"
                   style={{minHeight: '2.5rem', display: 'inline-flex', alignItems: 'center'}}
@@ -592,9 +605,9 @@ export const ArticleCoverImage = ({ onMainImageUrlChange, mainImage, coverImageH
           )}
         </div>
       </DragAndDropZone>
-      
+
       {showAiPrompt && (
-        <AiImagePromptModal 
+        <AiImagePromptModal
           onClose={handleCloseAiPrompt}
           onGenerate={handleAiGenerate}
           isGenerating={generatingAiImage}

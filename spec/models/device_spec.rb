@@ -36,5 +36,38 @@ RSpec.describe Device do
         expect(mocked_objects[:rpush_notification].data[:data]).to eq(data_hash)
       end
     end
+
+    context "when Android device" do
+      let(:consumer_app_android) { create(:consumer_app, platform: :android) }
+      let(:payload) do
+        {
+          notification_type: "comment_reply",
+          channel: "comment_replies",
+          url: "https://example.com/post/1",
+          actor: { id: 7, username: "ana" }.to_json,
+          count: 3
+        }
+      end
+
+      it "creates a data-only FCM notification with a flat map of strings" do
+        mocked_objects = mock_rpush(consumer_app_android)
+
+        device = create(:device, user: user, platform: "Android", consumer_app: consumer_app_android)
+        device.create_notification("Title", "Body", payload)
+
+        notification = mocked_objects[:rpush_notification]
+        expect(notification.device_token).to eq(device.token)
+        expect(notification.notification).to be_nil
+        expect(notification.data).to eq(
+                                       "notification_type" => "comment_reply",
+                                       "channel" => "comment_replies",
+                                       "url" => "https://example.com/post/1",
+                                       "actor" => { id: 7, username: "ana" }.to_json,
+                                       "count" => "3",
+                                       "title" => "Title",
+                                       "body" => "Body",
+                                       )
+      end
+    end
   end
 end

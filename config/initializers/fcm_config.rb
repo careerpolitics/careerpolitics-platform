@@ -1,5 +1,9 @@
 # Firebase Cloud Messaging (FCM) configuration
 # Ensures FCM is properly configured for push notifications
+#
+# The CareerPolitics Android ConsumerApp record is created by `rake consumer_apps:ensure_android`
+# (run from `forem:setup` during release), not here: initializers also run during
+# `assets:precompile`, where the database may be unreachable.
 
 Rails.application.config.after_initialize do
   fcm_configured =
@@ -15,21 +19,4 @@ Rails.application.config.after_initialize do
       "FCM is not configured. Set RPUSH_FCM_JSON (Firebase service account JSON)"
     )
   end
-
-  ensure_android_consumer_app
-end
-
-def ensure_android_consumer_app
-  ConsumerApp.find_or_create_by!(
-    app_bundle: "com.murari.careerpolitics",
-    platform: "android"
-  )
-
-  Rails.logger.info(
-    "CareerPolitics Android consumer app initialized"
-  )
-rescue StandardError => e
-  Rails.logger.error(
-    "Failed to initialize CareerPolitics consumer app: #{e.message}"
-  )
 end
