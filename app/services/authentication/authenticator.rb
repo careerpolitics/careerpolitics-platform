@@ -98,7 +98,8 @@ module Authentication
         user.save!
         # Only on sign-up (not every login), and only when the provider reports how old the
         # account is: an unknown age is not evidence of a brand-new account.
-        flag_spam_user(user) if new_user && account_less_than_a_week_old?(user, identity)        authed_user = user
+        flag_spam_user(user) if new_user && account_less_than_a_week_old?(user, identity)
+        authed_user = user
       end
 
       Users::PrefillMlhProfileWorker.perform_async(authed_user.id) if new_mlh_identity
