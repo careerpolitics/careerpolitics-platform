@@ -126,3 +126,57 @@ a {
     box-shadow: var(--focus-ring);
   }
 }
+
+// ---------------------------------------------------------------------------
+// Android app frame (html.cp-native-app, set by the app only).
+// The app's top bar and tabs float over the page and slide away while scrolling;
+// it keeps --cp-app-top-visible / --cp-app-bottom-visible current (CSS px).
+// ---------------------------------------------------------------------------
+html.cp-native-app {
+  // Article like / comment / save bar: fixed to the bottom on phones. Sit on the app's tabs and
+  // follow them down when they slide away. (From $breakpoint-m up it's a sticky sidebar.)
+  .crayons-article-actions {
+    @media (max-width: $breakpoint-m - 1) {
+      bottom: var(--cp-app-bottom-visible, 0px);
+      transition: bottom 0.22s ease;
+    }
+
+    &__inner {
+      padding-bottom: 0; // the app already keeps clear of the system navigation bar
+    }
+  }
+
+  // Snackbars, the runtime banner and the web podcast bar: above the app's tabs
+  .crayons-snackbar {
+    bottom: calc(var(--su-2) + var(--cp-app-bottom-visible, 0px));
+    transition: bottom 0.22s ease;
+
+    @media (min-width: $breakpoint-s) {
+      bottom: calc(var(--su-6) + var(--cp-app-bottom-visible, 0px));
+    }
+  }
+
+  .runtime-banner {
+    bottom: calc(var(--su-2) + var(--cp-app-bottom-visible, 0px));
+    transition: bottom 0.22s ease;
+  }
+
+  #audiocontent {
+    bottom: var(--cp-app-bottom-visible, 0px);
+    transition: bottom 0.22s ease;
+  }
+
+  // Full-screen overlays: keep their header (and close button) and footer clear of the app's bars
+  .crayons-modal,
+  .crayons-mobile-drawer {
+    top: var(--cp-app-top-visible, 0px);
+    bottom: var(--cp-app-bottom-visible, 0px);
+  }
+
+  // Moderator panel: the site header (56px) it's offset for isn't there in the app
+  .mod-actions-menu {
+    top: var(--cp-app-top-visible, 0px);
+    height: calc(100vh - var(--cp-app-top-visible, 0px) - var(--cp-app-bottom-visible, 0px));
+  }
+}
+
