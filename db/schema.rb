@@ -1279,7 +1279,7 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_01_130500) do
     t.index ["slug"], name: "index_job_posts_on_slug", unique: true
     t.index ["source_fingerprint"], name: "index_job_posts_on_source_fingerprint", unique: true, where: "(source_fingerprint IS NOT NULL)"
     t.index ["state"], name: "index_job_posts_on_state"
-    t.index ["status", "post_type", "position", "published_at"], name: "index_job_posts_on_status_listing"
+    t.index ["status", "post_type", "published_at"], name: "index_job_posts_on_status_listing"
     t.index ["user_id"], name: "index_job_posts_on_user_id"
   end
 

@@ -2,7 +2,7 @@ class AddLifecycleIndexesToJobPosts < ActiveRecord::Migration[8.0]
   disable_ddl_transaction!
 
   def change
-    add_index :job_posts, %i[status post_type position published_at], algorithm: :concurrently,
+    add_index :job_posts, %i[status post_type published_at], algorithm: :concurrently,
                                                                        name: "index_job_posts_on_status_listing"
     add_index :job_posts, :expires_at, algorithm: :concurrently
     add_index :job_posts, :state, algorithm: :concurrently
