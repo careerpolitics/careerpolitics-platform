@@ -1,62 +1,55 @@
 class JobPostsController < ApplicationController
   include JobPostsHelper
 
-  before_action :authenticate_user!, except: [:index]
-  before_action :set_job_post, only: %i[edit update]
-  after_action :verify_authorized, except: [:index]
+  PER_PAGE = 20
 
+  before_action :authenticate_user!, except: %i[index show]
+  before_action :set_job_post, only: %i[show edit update save]
+  after_action :verify_authorized, except: %i[index show saved] # saved: only the signed-in person's own list
+
+  # One list with type tabs and filters (JobPosts::ListingQuery), all in the URL
   def index
-    @featured_job_posts = JobPost.featured.includes(:user)
-    
-    # Paginate each section with 10 items per page
-    @new_updates = JobPost.available.by_post_type('new_update').includes(:user).recent.page(params[:new_updates_page] || 1).per(10)
-    @admit_cards = JobPost.available.by_post_type('admit_card').includes(:user).recent.page(params[:admit_cards_page] || 1).per(10)
-    @online_forms = JobPost.available.by_post_type('online_form').includes(:user).recent.page(params[:online_forms_page] || 1).per(10)
-    
-    respond_to do |format|
-      format.html
-      format.json do
-        post_type = params[:post_type]
-        page = params[:page] || 1
-        
-        job_posts = case post_type
-                    when 'new_update'
-                      JobPost.available.by_post_type('new_update').includes(:user).recent.page(page).per(10)
-                    when 'admit_card'
-                      JobPost.available.by_post_type('admit_card').includes(:user).recent.page(page).per(10)
-                    when 'online_form'
-                      JobPost.available.by_post_type('online_form').includes(:user).recent.page(page).per(10)
-                    else
-                      JobPost.none.page(1)
-                    end
-        
-        render json: {
-          job_posts: job_posts.map { |jp| job_post_json(jp) },
-          has_next_page: job_posts.next_page.present?,
-          next_page: job_posts.next_page,
-          current_page: job_posts.current_page,
-          total_pages: job_posts.total_pages
-        }
-      end
-    end
+    @filters = JobPosts::ListingQuery.filters_from(params)
+    @job_posts = JobPosts::ListingQuery.call(@filters).page(params[:page]).per(PER_PAGE)
+    tab_base = JobPosts::ListingQuery.call(@filters, ignore_type: true)
+    @type_counts = tab_base.reorder(nil).group(:post_type).count
+    @type_counts_total = @type_counts.values.sum
+    @featured_job_posts = filters_applied? ? JobPost.none : JobPost.featured
+    @closing_soon = JobPost.closing_soon.reorder(:deadline_at).limit(5)
+    @saved_ids = saved_ids_for(@job_posts + @featured_job_posts)
   end
 
+  # Draft, pending and scheduled posts only for their author and admins; closed ones stay reachable
+  def show
+    unless @job_post.status_published? || @job_post.status_expired? || @job_post.status_archived? || can_manage?(@job_post)
+      raise ActiveRecord::RecordNotFound
+    end
+
+    @related_job_posts = @job_post.related_jobs
+    @saved_ids = saved_ids_for([@job_post] + @related_job_posts.to_a)
+    # Practice for this exam: mock tests with the same tag
+    @mock_exams = if @job_post.tag
+                    MockExamTemplate.active_published.where(tag_id: @job_post.tag.id).order(created_at: :desc).limit(3)
+                  else
+                    MockExamTemplate.none
+                  end
+  end
 
   def new
     @job_post = JobPost.new
     authorize @job_post
   end
 
+  # Suggestions from users: reviewed by an admin before anyone sees them
   def create
     @job_post = current_user.job_posts.build(job_post_params)
     authorize @job_post
-
-    # New job posts are not published or approved by default
-    @job_post.published = false
-    @job_post.approved = false
+    rate_limit!(:job_post_suggestion)
+    @job_post.status = "pending"
 
     if @job_post.save
-      flash[:global_notice] = 'Job post submitted successfully. It will be reviewed and published by an admin.'
+      rate_limiter.track_limit_by_action(:job_post_suggestion)
+      flash[:global_notice] = I18n.t("views.job_posts.form.submitted")
       redirect_to job_posts_path
     else
       render :new, status: :unprocessable_entity
@@ -69,11 +62,46 @@ class JobPostsController < ApplicationController
 
   def update
     authorize @job_post
+    @job_post.assign_attributes(job_post_params)
+    # An author's edit (link included) is reviewed again before it's shown
+    @job_post.status = "pending" if !admin? && @job_post.changed? && !@job_post.status_pending?
 
-    if @job_post.update(job_post_params)
-      redirect_to job_posts_path, notice: 'Job post updated successfully.'
+    if @job_post.save
+      redirect_to job_posts_path, notice: I18n.t("views.job_posts.form.updated")
     else
       render :edit, status: :unprocessable_entity
+    end
+  end
+
+  # Save / unsave (toggle). Plain form post, so it works without JavaScript; JSON for scripts.
+  # GET /jobs/saved.json: saved jobs still open or in progress, with their official PDFs
+  def saved
+    return head(:unauthorized) unless current_user
+
+    jobs = JobPost.available.joins(:saved_jobs).where(saved_jobs: { user_id: current_user.id })
+      .order("saved_jobs.created_at DESC").limit(30).includes(:updates)
+    response.headers["Cache-Control"] = "private, no-store"
+    render json: jobs.map { |job|
+      pdfs = ([job.notification_url] + job.updates.map(&:url)).compact.select { |url| url.match?(%r{\Ahttps://.+\.pdf(\?|\z)}i) }
+      { path: job.path, title: job.title, organization: job.organization_name, pdf_urls: pdfs.uniq.first(5) }
+    }
+  end
+
+  def save
+    authorize @job_post, :show?
+    # Only posts that are (or were) public can be saved
+    raise ActiveRecord::RecordNotFound unless @job_post.status.in?(%w[published expired archived])
+
+    saved = current_user.saved_jobs.find_by(job_post: @job_post)
+    begin
+      saved ? saved.destroy : current_user.saved_jobs.create!(job_post: @job_post)
+    rescue ActiveRecord::RecordNotUnique
+      # A double tap saved it a moment ago
+    end
+
+    respond_to do |format|
+      format.html { redirect_back fallback_location: job_post_path(@job_post) }
+      format.json { render json: { saved: saved.nil? } }
     end
   end
 
@@ -83,25 +111,29 @@ class JobPostsController < ApplicationController
     @job_post = JobPost.find_by!(slug: params[:slug] || params[:id])
   end
 
-  def job_post_params
-    params.require(:job_post).permit(:title, :description, :post_type, :category, :link, :color, :organization_name, :location,
-                                     :deadline_at, :employment_type, :salary_range, :qualification, :vacancies,
-                                     :source_name, :source_url, :important_dates)
+  def filters_applied?
+    @filters.except(:closed).any? || params[:page].to_i > 1
   end
 
+  def saved_ids_for(job_posts)
+    return Set.new unless current_user
 
-  def job_post_json(job_post)
-    {
-      id: job_post.id,
-      title: job_post.title,
-      link: job_post_internal_link(job_post),
-      badge_type: job_post.badge_type,
-      post_type: job_post.post_type,
-      organization_name: job_post.organization_name,
-      vacancies: job_post.vacancies,
-      salary_range: job_post.salary_range,
-      qualification: job_post.qualification&.truncate(80),
-      deadline_at: job_post.deadline_at&.to_date&.to_s
-    }
+    current_user.saved_jobs.where(job_post_id: job_posts.map(&:id)).pluck(:job_post_id).to_set
+  end
+
+  def admin?
+    current_user&.any_admin?
+  end
+
+  def can_manage?(job_post)
+    current_user.present? && (job_post.user_id == current_user.id || admin?)
+  end
+
+  def job_post_params
+    params.require(:job_post).permit(:title, :description, :post_type, :category, :state, :organization_name,
+                                     :department, :location, :deadline_at, :exam_date, :employment_type,
+                                     :salary_range, :qualification, :vacancies, :link, :apply_url,
+                                     :notification_url, :official_website, :source_name, :source_url,
+                                     qualification_levels: [])
   end
 end

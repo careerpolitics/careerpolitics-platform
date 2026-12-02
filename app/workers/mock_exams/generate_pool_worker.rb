@@ -5,7 +5,8 @@ module MockExams
     VALID_QUESTION_TYPES = MockExamQuestion.question_types.keys.freeze
     VALID_DIFFICULTIES = MockExamQuestion.difficulties.keys.freeze
 
-    sidekiq_options queue: :low_priority, lock: :until_executing, on_conflict: :replace
+    # Each run pays for an AI call: two retries at most, and never two runs for one test at the same time
+    sidekiq_options queue: :low_priority, retry: 2, lock: :until_executed, on_conflict: :log
 
     def perform(template_id, sets_count = 3)
       return unless Ai::Base::DEFAULT_KEY.present?
@@ -39,8 +40,10 @@ module MockExams
       end
 
       created = 0
+      # The set numbers are taken now, before anything is saved; each set is saved whole or not at all
       sets.each_with_index do |set_questions, set_idx|
         set_number = next_set + set_idx
+        next if set_questions.empty?
 
         if set_questions.size < template.total_questions
           Rails.logger.warn(
@@ -48,32 +51,34 @@ module MockExams
             )
         end
 
-        set_questions.each_with_index do |q_data, pos|
-          MockExamQuestion.create!(
-            mock_exam_template: template,
-            mock_exam_attempt: nil,
-            pool_set: set_number,
-            section_name: q_data["section_name"],
-            position: pos + 1,
-            question_type: coerce_question_type(q_data["question_type"], section_type_for(sections_config, q_data["section_name"])),
-            question_text: q_data["question_text"],
-            question_format: :text,
-            options: q_data["options"],
-            correct_option_key: q_data["correct_option_key"],
-            explanation: q_data["explanation"],
-            solution_steps: q_data["solution_steps"],
-            difficulty: coerce_difficulty(q_data["difficulty"]),
-            topic_tags: q_data["topic_tags"] || [],
-            ai_generation_metadata: {
-              model: Ai::Base::DEFAULT_LITE_MODEL,
-              generated_at: Time.current.iso8601,
-              pool_generation: true,
+        MockExamQuestion.transaction do
+          set_questions.each_with_index do |q_data, pos|
+            MockExamQuestion.create!(
+              mock_exam_template: template,
+              mock_exam_attempt: nil,
               pool_set: set_number,
-            },
-            )
-          created += 1
-        rescue ActiveRecord::RecordInvalid => e
-          Rails.logger.warn("MockExams::GeneratePoolWorker: Skipped invalid question — #{e.message}")
+              section_name: q_data["section_name"],
+              position: pos + 1,
+              question_type: coerce_question_type(q_data["question_type"], section_type_for(sections_config, q_data["section_name"])),
+              question_text: q_data["question_text"],
+              question_format: :text,
+              options: q_data["options"],
+              correct_option_key: q_data["correct_option_key"],
+              explanation: q_data["explanation"],
+              solution_steps: q_data["solution_steps"],
+              difficulty: coerce_difficulty(q_data["difficulty"]),
+              topic_tags: q_data["topic_tags"] || [],
+              ai_generation_metadata: {
+                model: Ai::Base::DEFAULT_LITE_MODEL,
+                generated_at: Time.current.iso8601,
+                pool_generation: true,
+                pool_set: set_number,
+              },
+              )
+            created += 1
+          rescue ActiveRecord::RecordInvalid => e
+            Rails.logger.warn("MockExams::GeneratePoolWorker: Skipped invalid question — #{e.message}")
+          end
         end
       end
 

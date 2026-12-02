@@ -240,17 +240,17 @@ RSpec.describe "Sitemaps" do
       let!(:job_post) do
         create(:job_post,
                link: "/the_cp_team/sample-job",
-               published: true,
-               approved: true,
                updated_at: Time.zone.parse("2026-03-01"))
       end
+      let!(:closed_job_post) { create(:job_post, status: "expired") }
 
-      it "renders jobs index and approved job links with changefreq", :aggregate_failures do
+      it "renders the jobs index and the open job pages with changefreq", :aggregate_failures do
         get "/sitemap-jobs.xml"
 
         expect(response).to have_http_status(:ok)
         expect(response.body).to include("<loc>#{URL.url('/jobs')}</loc>")
-        expect(response.body).to include("<loc>#{URL.url(job_post.link)}</loc>")
+        expect(response.body).to include("<loc>#{URL.url(job_post.path)}</loc>")
+        expect(response.body).not_to include(closed_job_post.path)
         expect(response.body).to include("<changefreq>weekly</changefreq>")
       end
     end

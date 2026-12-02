@@ -22,6 +22,9 @@ module Notifications
       def call
         return unless notifiable.is_a?(Article)
 
+        # Pushes for people who opted in to new posts from people / tags they follow (their own limit)
+        Articles::NotifyFollowersPushWorker.perform_async(notifiable.id) if action.to_s == "Published"
+
         send_limit = follower_send_limit
         if send_limit <= 0
           upsert_context_notification

@@ -1,0 +1,23 @@
+<%# locals: entry (JobPostsHelper#job_post_timeline) %>
+<li class="job-timeline__item<%= ' job-timeline__item--current' if entry[:current] %><%= ' job-timeline__item--upcoming' if entry[:upcoming] %>">
+  <div class="job-timeline__title">
+    <%= entry[:title] %>
+    <% if entry[:current] %><span class="job-chip job-chip--new"><%= t("views.job_posts.show.timeline_current") %></span><% end %>
+  </div>
+  <div class="job-timeline__meta">
+    <%= job_post_stage_label(entry[:kind]) %><% if entry[:date] %> · <%= l(entry[:date], format: :long) %><% end %>
+  </div>
+  <% if entry[:notes] %><p class="job-timeline__notes"><%= entry[:notes] %></p><% end %>
+  <% if entry[:url] %>
+    <%# PDFs open in the Android app's own viewer (data-pdf); in browsers in a new tab %>
+    <%= link_to entry[:url], class: "job-timeline__link crayons-link", target: "_blank", rel: "noopener nofollow",
+                             data: { pdf: job_post_pdf_link?(entry[:url]) || nil } do %>
+      <%= job_post_pdf_link?(entry[:url]) ? "PDF" : t("views.job_posts.show.view") %> ↗
+    <% end %>
+  <% end %>
+  <% if entry[:mirror_url] %>
+    <%# Our copy, for when the official site is down %>
+    <%= link_to t("views.job_posts.show.pdf_copy"), entry[:mirror_url], class: "job-timeline__link crayons-link",
+                                                                      target: "_blank", rel: "noopener", data: { pdf: true } %>
+  <% end %>
+</li>

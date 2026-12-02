@@ -47,15 +47,23 @@ module Users
       mobile_badge_notifications
       mobile_comment_notifications
       mobile_follower_notifications
+      mobile_followed_post_notifications
+      mobile_job_deadline_reminders
+      mobile_job_notifications
       mobile_mention_notifications
       mobile_milestone_notifications
+      mobile_mock_exam_notifications
       mobile_reaction_notifications
+      mobile_weekly_digest
       mod_roundrobin_notifications
       reaction_notifications
       welcome_notifications
     ].freeze
 
     belongs_to :user, inverse_of: :notification_setting
+
+    # New jobs in followed tags (with mobile_job_notifications on): right away, once a day, or not at all
+    enum :mobile_job_alert_mode, { instant: 0, daily_digest: 1, off: 2 }, prefix: :job_alerts
 
     validates(*BOOLEAN_ATTRIBUTES, inclusion: { in: [true, false] })
 

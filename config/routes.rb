@@ -189,6 +189,7 @@ Rails.application.routes.draw do
 
       scope module: :v0, constraints: ApiConstraints.new(version: 0, default: true) do
         post "/auth/mobile_exchange", to: "mobile_auth#create"
+        get "/auth/mobile_nonce", to: "mobile_auth#nonce"
         resources :events, only: %i[index show create update destroy] do
           resources :memberships,
                     only: %i[index create update destroy],
@@ -240,6 +241,8 @@ Rails.application.routes.draw do
       end
     end
     resources :comment_mutes, only: %i[update]
+    # Reply / like / follow back / mark as read from the Android app's push notifications
+    post "/app/notification_actions", to: "app_notification_actions#create", as: :app_notification_actions
     resources :users, only: %i[index show], defaults: { format: :json } do # internal API
       member do
         put "spam", to: "users#toggle_spam"
@@ -389,6 +392,7 @@ Rails.application.routes.draw do
       resources :mock_exam_attempts, only: %i[create show], as: :attempts, path: "attempts" do
         member do
           patch :submit
+          patch :next_section
           get :results
         end
       end
@@ -542,7 +546,16 @@ Rails.application.routes.draw do
     get "/community", to: "community#index", as: :community
 
     # Jobs
-    resources :job_posts, only: %i[index new create edit update], param: :slug, path: "jobs"
+    # Jobs: list with filters, job pages, user suggestions (reviewed in admin), Save
+    resources :job_posts, only: %i[index show new create edit update], param: :slug, path: "jobs" do
+      member do
+        post :save
+      end
+      collection do
+        # The signed-in person's saved jobs that are still current (the Android app keeps them for offline)
+        get :saved, defaults: { format: :json }
+      end
+    end
     get "/:slug/members", to: "organizations#members", as: :organization_members
     get "/:slug/settings", to: "organization_settings#edit", as: :organization_settings
     patch "/:slug/settings", to: "organization_settings#update"

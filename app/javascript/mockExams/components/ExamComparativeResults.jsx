@@ -1,4 +1,7 @@
 import { h } from 'preact';
+import { locale } from '@utilities/locale';
+
+const t = (key, params) => locale(`views.mock_exams.js.results.compare.${key}`, params);
 
 export function ExamComparativeResults({ attempt, templateStats }) {
   if (!templateStats || !attempt) return null;
@@ -36,49 +39,25 @@ export function ExamComparativeResults({ attempt, templateStats }) {
 
 function PercentileBar({ percentile, rank, totalAttempts }) {
   const pct = parseFloat(percentile) || 0;
+  let tone = 'danger';
+  if (pct >= 75) tone = 'success';
+  else if (pct >= 50) tone = 'brand';
+  else if (pct >= 25) tone = 'warning';
 
   return (
     <div class="crayons-card p-6">
-      <h3 class="crayons-subtitle-2 mb-3">Your Performance</h3>
-      <p class="fs-xl fw-bold mb-2" style={{ color: 'var(--accent-brand)' }}>
-        Better than {pct}% of aspirants
+      <h3 class="crayons-subtitle-2 mb-3">{t('performance')}</h3>
+      <p class="fs-xl fw-bold mb-2 mock-compare__headline">
+        {t('better_than', { percent: pct })}
       </p>
       <p class="fs-s color-secondary mb-4">
-        Rank #{rank} out of {totalAttempts} attempts
+        {t('rank', { rank, total: totalAttempts })}
       </p>
 
       {/* Percentile bar */}
-      <div
-        style={{
-          width: '100%',
-          height: '24px',
-          background: 'var(--card-secondary-bg)',
-          borderRadius: '12px',
-          position: 'relative',
-          overflow: 'hidden',
-        }}
-      >
-        <div
-          style={{
-            width: `${pct}%`,
-            height: '100%',
-            background: pct >= 75 ? 'var(--accent-success)' : pct >= 50 ? 'var(--accent-brand)' : pct >= 25 ? 'var(--accent-warning)' : 'var(--accent-danger)',
-            borderRadius: '12px',
-            transition: 'width 1s ease-out',
-          }}
-        />
-        <div
-          style={{
-            position: 'absolute',
-            left: `${pct}%`,
-            top: '-4px',
-            transform: 'translateX(-50%)',
-            width: '8px',
-            height: '32px',
-            background: 'var(--body-color)',
-            borderRadius: '4px',
-          }}
-        />
+      <div class="mock-compare__percentile">
+        <div class={`mock-compare__percentile-fill mock-compare__percentile-fill--${tone}`} style={{ width: `${pct}%` }} />
+        <div class="mock-compare__percentile-marker" style={{ left: `${pct}%` }} />
       </div>
       <div class="flex justify-between fs-xs color-secondary mt-1">
         <span>0%</span>
@@ -98,8 +77,8 @@ function ScoreHistogram({ distribution, userScore, maxScore }) {
 
   return (
     <div class="crayons-card p-6">
-      <h3 class="crayons-subtitle-2 mb-3">Score Distribution</h3>
-      <svg viewBox="0 0 400 160" width="100%" style={{ maxHeight: '180px' }}>
+      <h3 class="crayons-subtitle-2 mb-3">{t('distribution')}</h3>
+      <svg viewBox="0 0 400 160" width="100%" class="mock-compare__histogram">
         {distribution.map((bucket, i) => {
           const barH = (bucket.count / maxCount) * 120;
           const x = i * 40;
@@ -144,11 +123,11 @@ function ScoreHistogram({ distribution, userScore, maxScore }) {
         })}
       </svg>
       <div class="flex justify-between fs-xs color-secondary mt-1">
-        <span>Low</span>
+        <span>{t('low')}</span>
         <span>
-          Your score: <strong>{userScore}</strong>
+          {t('your_score')} <strong>{userScore}</strong>
         </span>
-        <span>High</span>
+        <span>{t('high')}</span>
       </div>
     </div>
   );
@@ -162,7 +141,7 @@ function SectionComparison({ userSections, avgSections }) {
 
   return (
     <div class="crayons-card p-6">
-      <h3 class="crayons-subtitle-2 mb-3">Section Comparison</h3>
+      <h3 class="crayons-subtitle-2 mb-3">{t('section_comparison')}</h3>
       <div class="flex flex-col gap-3">
         {sections.map((name) => {
           const user = userSections[name];
@@ -173,44 +152,31 @@ function SectionComparison({ userSections, avgSections }) {
           const avgScore = avg?.avg_score || 0;
           const maxWidth = Math.max(userScore, avgScore, 1);
           const isAbove = userScore >= avgScore;
+          const tone = isAbove ? 'above' : 'below';
 
           return (
             <div key={name}>
               <div class="flex justify-between fs-s mb-1">
                 <span class="fw-bold">{name}</span>
-                <span class={isAbove ? '' : ''} style={{ color: isAbove ? 'var(--accent-success)' : 'var(--accent-danger)' }}>
-                  {userScore} {isAbove ? '▲' : '▼'}
+                <span class={`mock-compare__delta--${tone}`}>
+                  {t(isAbove ? 'above_average' : 'below_average', { score: userScore })}
                 </span>
               </div>
               {/* Your score */}
               <div class="flex items-center gap-2 mb-1">
-                <span class="fs-xs" style={{ width: '36px' }}>You</span>
-                <div style={{ flex: 1, height: '14px', background: 'var(--card-secondary-bg)', borderRadius: '7px', overflow: 'hidden' }}>
-                  <div
-                    style={{
-                      width: `${(userScore / maxWidth) * 100}%`,
-                      height: '100%',
-                      background: isAbove ? 'var(--accent-success)' : 'var(--accent-danger)',
-                      borderRadius: '7px',
-                    }}
-                  />
+                <span class="fs-xs mock-compare__bar-label">{t('you')}</span>
+                <div class="mock-compare__track">
+                  <div class={`mock-compare__track-fill mock-compare__track-fill--${tone}`} style={{ width: `${(userScore / maxWidth) * 100}%` }} />
                 </div>
-                <span class="fs-xs" style={{ width: '36px', textAlign: 'right' }}>{userScore}</span>
+                <span class="fs-xs mock-compare__bar-value">{userScore}</span>
               </div>
               {/* Average */}
               <div class="flex items-center gap-2">
-                <span class="fs-xs" style={{ width: '36px' }}>Avg</span>
-                <div style={{ flex: 1, height: '14px', background: 'var(--card-secondary-bg)', borderRadius: '7px', overflow: 'hidden' }}>
-                  <div
-                    style={{
-                      width: `${(avgScore / maxWidth) * 100}%`,
-                      height: '100%',
-                      background: 'var(--card-border)',
-                      borderRadius: '7px',
-                    }}
-                  />
+                <span class="fs-xs mock-compare__bar-label">{t('avg')}</span>
+                <div class="mock-compare__track">
+                  <div class="mock-compare__track-fill mock-compare__track-fill--avg" style={{ width: `${(avgScore / maxWidth) * 100}%` }} />
                 </div>
-                <span class="fs-xs" style={{ width: '36px', textAlign: 'right' }}>{avgScore}</span>
+                <span class="fs-xs mock-compare__bar-value">{avgScore}</span>
               </div>
             </div>
           );
@@ -232,8 +198,8 @@ function DifficultyBreakdown({ difficultyAccuracy, userResponses }) {
 
   return (
     <div class="crayons-card p-6">
-      <h3 class="crayons-subtitle-2 mb-3">Difficulty Breakdown</h3>
-      <div class="grid gap-4" style={{ gridTemplateColumns: 'repeat(3, 1fr)' }}>
+      <h3 class="crayons-subtitle-2 mb-3">{t('difficulty_breakdown')}</h3>
+      <div class="grid gap-4 mock-compare__difficulty">
         {levels.map((level) => {
           const avgAcc = difficultyAccuracy[level] || 0;
           const userAcc = userResponses?.[level] || avgAcc;
@@ -241,9 +207,9 @@ function DifficultyBreakdown({ difficultyAccuracy, userResponses }) {
           return (
             <div key={level} class="text-center">
               <RingChart percentage={userAcc} color={colors[level]} size={80} />
-              <div class="mt-2 fw-bold fs-s" style={{ textTransform: 'capitalize' }}>{level}</div>
+              <div class="mt-2 fw-bold fs-s">{t(`difficulty.${level}`)}</div>
               <div class="fs-xs color-secondary">
-                You: {userAcc}% | Avg: {avgAcc}%
+                {t('difficulty_detail', { you: userAcc, avg: avgAcc })}
               </div>
             </div>
           );
@@ -259,7 +225,7 @@ function RingChart({ percentage, color, size }) {
   const offset = circumference - (percentage / 100) * circumference;
 
   return (
-    <svg width={size} height={size} style={{ display: 'block', margin: '0 auto' }}>
+    <svg width={size} height={size} class="mock-compare__ring">
       <circle
         cx={size / 2}
         cy={size / 2}
@@ -301,21 +267,21 @@ function TimeAnalysis({ userAvgTime, communityAvgTime }) {
 
   return (
     <div class="crayons-card p-6">
-      <h3 class="crayons-subtitle-2 mb-3">Time Analysis</h3>
-      <div class="grid gap-4" style={{ gridTemplateColumns: '1fr 1fr' }}>
-        <div class="text-center p-3 radius-default" style={{ background: 'var(--card-secondary-bg)' }}>
-          <div class="fs-xs color-secondary">Your Avg/Question</div>
-          <div class="fs-xl fw-bold">{userT}s</div>
+      <h3 class="crayons-subtitle-2 mb-3">{t('time_analysis')}</h3>
+      <div class="grid gap-4 mock-compare__time">
+        <div class="text-center p-3 radius-default mock-compare__time-tile">
+          <div class="fs-xs color-secondary">{t('your_avg')}</div>
+          <div class="fs-xl fw-bold">{t('seconds', { seconds: userT })}</div>
         </div>
-        <div class="text-center p-3 radius-default" style={{ background: 'var(--card-secondary-bg)' }}>
-          <div class="fs-xs color-secondary">Community Avg</div>
-          <div class="fs-xl fw-bold">{commT}s</div>
+        <div class="text-center p-3 radius-default mock-compare__time-tile">
+          <div class="fs-xs color-secondary">{t('community_avg')}</div>
+          <div class="fs-xl fw-bold">{t('seconds', { seconds: commT })}</div>
         </div>
       </div>
-      <p class="fs-s mt-3 text-center" style={{ color: faster ? 'var(--accent-success)' : 'var(--accent-warning)' }}>
+      <p class={`fs-s mt-3 text-center mock-compare__verdict--${faster ? 'faster' : 'slower'}`}>
         {faster
-          ? `You're ${(commT - userT).toFixed(1)}s faster than average per question`
-          : `You're ${(userT - commT).toFixed(1)}s slower than average per question`}
+          ? t('faster', { seconds: (commT - userT).toFixed(1) })
+          : t('slower', { seconds: (userT - commT).toFixed(1) })}
       </p>
     </div>
   );

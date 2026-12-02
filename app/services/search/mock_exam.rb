@@ -10,7 +10,7 @@ module Search
       page = page.to_i + 1
       per_page = [(per_page || DEFAULT_PER_PAGE).to_i, MAX_PER_PAGE].min
 
-      relation = MockExamTemplate.active_published
+      relation = MockExamTemplate.active_published.includes(:tag)
       relation = relation.search_mock_exams(term) if term.present?
       relation = sort(relation, sort_by, sort_direction)
       results = relation.page(page).per(per_page)
@@ -25,7 +25,6 @@ module Search
           total_questions: template.total_questions,
           duration_minutes: template.duration_minutes,
           difficulty_level: template.difficulty_level,
-          exam_category: template.exam_category,
           tag_name: template.tag&.name,
           published_at: template.created_at,
           readable_publish_date: template.created_at&.strftime("%b %e"),
@@ -35,7 +34,8 @@ module Search
     end
 
     def self.sort(relation, sort_by, sort_direction)
-      return relation.reorder(sort_by => sort_direction) if sort_by&.to_sym == :created_at && sort_direction
+      direction = sort_direction.to_s.downcase
+      return relation.reorder(sort_by.to_sym => direction) if sort_by&.to_sym == :created_at && %w[asc desc].include?(direction)
 
       relation.reorder(created_at: :desc)
     end

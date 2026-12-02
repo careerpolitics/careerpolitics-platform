@@ -93,7 +93,6 @@ class User < ApplicationRecord
   has_many :event_signups, dependent: :destroy
   has_many :signed_up_events, through: :event_signups, source: :event
   has_many :ai_audits, foreign_key: :affected_user_id, inverse_of: :affected_user, dependent: :nullify
-  has_many :job_posts, dependent: :destroy
   has_many :mock_exam_attempts, dependent: :destroy
   has_many :audit_logs, dependent: :nullify
   has_many :authored_notes, inverse_of: :author, class_name: "Note", foreign_key: :author_id, dependent: :delete_all
@@ -128,7 +127,9 @@ class User < ApplicationRecord
   has_many :html_variants, dependent: :destroy
   has_many :identities, dependent: :delete_all
   has_many :identities_enabled, -> { enabled }, class_name: "Identity", inverse_of: false
-  has_many :job_posts, dependent: :destroy
+  # Job pages stay (saved jobs, search, links people shared); only the link to the account goes
+  has_many :job_posts, dependent: :nullify
+  has_many :saved_jobs, dependent: :delete_all
   has_many :listings, dependent: :destroy
   has_many :mentions, dependent: :delete_all
   has_many :notes, as: :noteable, inverse_of: :noteable, dependent: :delete_all
@@ -161,8 +162,9 @@ class User < ApplicationRecord
   has_many :reporter_feedback_messages, class_name: "FeedbackMessage",
                                         inverse_of: :reporter, foreign_key: :reporter_id, dependent: :nullify
   has_many :response_templates, inverse_of: :user, dependent: :delete_all
-  has_many :cp_subscriptions, dependent: :destroy
-  has_many :cp_payments, dependent: :destroy
+  # Payment history is kept when the account is deleted (tax / audit); only the link to the user goes
+  has_many :cp_subscriptions, dependent: :nullify
+  has_many :cp_payments, dependent: :nullify
   has_many :source_authored_user_subscriptions, class_name: "UserSubscription",
                                                 foreign_key: :author_id, inverse_of: :author, dependent: :destroy
   has_many :subscribed_to_user_subscriptions, class_name: "UserSubscription",
@@ -580,6 +582,12 @@ class User < ApplicationRecord
   def reload(*args)
     @cached_role_names = nil
     super
+  end
+
+  # CP++ that isn't a free trial (paid, or given by an admin): the trust and ranking benefits (spam checks, rate
+  # limits, scores) need this; a trial only unlocks the features
+  def trusted_subscriber?
+    base_subscriber? && !trial_subscription?
   end
 
   def cached_base_subscriber?

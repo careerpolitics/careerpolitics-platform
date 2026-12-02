@@ -4,7 +4,10 @@ module Admin
     before_action :set_tags, only: %i[new create edit update]
 
     def index
-      @templates = MockExamTemplate.order(created_at: :desc)
+      @templates = MockExamTemplate.includes(:tag, :mock_exam_template_stat).order(created_at: :desc)
+        .page(params[:page]).per(30)
+      @pool_counts = MockExamQuestion.where(mock_exam_template_id: @templates.map(&:id), mock_exam_attempt_id: nil)
+        .group(:mock_exam_template_id).count
     end
 
     def show
@@ -29,6 +32,8 @@ module Admin
       @template = MockExamTemplate.find(params[:id])
       set_number = params[:set].to_i
       @template.set_questions(set_number).update_all(set_published: true)
+      # Followers of the test's tag hear about it (once per set)
+      MockExams::NotifyNewSetWorker.perform_async(@template.id, set_number)
       redirect_to review_set_admin_mock_exam_template_path(@template, set: set_number),
                   notice: "Set #{set_number} published successfully."
     end
@@ -45,6 +50,11 @@ module Admin
       @template = MockExamTemplate.find(params[:id])
       set_number = params[:set].to_i
       label = @template.set_label(set_number)
+      if @template.mock_exam_attempts.exists?(pool_set: set_number)
+        redirect_to review_set_admin_mock_exam_template_path(@template, set: set_number),
+                    alert: "Set #{label} has attempts (their results show its questions). Unpublish it instead."
+        return
+      end
       @template.set_questions(set_number).destroy_all
       redirect_to admin_mock_exam_template_path(@template),
                   notice: "Set #{label} (#{set_number}) deleted."
@@ -58,7 +68,15 @@ module Admin
     def update_question
       @template = MockExamTemplate.find(params[:id])
       @question = @template.pool_questions.find(params[:question_id])
-      if @question.update(question_params)
+      @question.assign_attributes(question_params)
+      # Results and solutions of past attempts show this question: once answered, its answer and options stay
+      # (clone it to another set to change them); the wording and explanation can still be fixed
+      answered = @question.mock_exam_responses.where.not(selected_option_key: nil).count
+      if answered.positive? && (@question.correct_option_key_changed? || @question.options_changed?)
+        @question.errors.add(:base, "This question has been answered #{answered} times, so its answer and options " \
+                                    "can't change (past results would be wrong). Clone it to another set to change them.")
+        render :edit_question, status: :unprocessable_entity
+      elsif @question.save
         redirect_to review_set_admin_mock_exam_template_path(@template, set: @question.pool_set),
                     notice: "Question updated."
       else
@@ -70,9 +88,12 @@ module Admin
       @template = MockExamTemplate.find(params[:id])
       @question = @template.pool_questions.find(params[:question_id])
       set_number = @question.pool_set
-      @question.destroy!
-      redirect_to review_set_admin_mock_exam_template_path(@template, set: set_number),
-                  notice: "Question deleted."
+      if @question.destroy
+        redirect_to review_set_admin_mock_exam_template_path(@template, set: set_number), notice: "Question deleted."
+      else
+        redirect_to review_set_admin_mock_exam_template_path(@template, set: set_number),
+                    alert: "This question has been answered in attempts, so it stays. Edit it, or unpublish the set."
+      end
     end
 
     def new
@@ -241,13 +262,46 @@ module Admin
                   notice: "Question cloned to Set #{target_set}."
     end
 
+    # CSV import: upload and check (nothing saved); the checked file waits in the cache for "Import"
+    def import_questions
+      @template = MockExamTemplate.find(params[:id])
+      return unless request.post?
+
+      csv_text = params[:file]&.read.to_s
+      @import = MockExams::QuestionImport.new(@template, csv_text)
+      return if @import.error || @import.ok_rows.empty?
+
+      @import_token = SecureRandom.hex(12)
+      Rails.cache.write(import_cache_key(@import_token), csv_text, expires_in: 30.minutes)
+    end
+
+    def commit_import
+      @template = MockExamTemplate.find(params[:id])
+      csv_text = Rails.cache.read(import_cache_key(params[:token].to_s))
+      unless csv_text
+        redirect_to import_questions_admin_mock_exam_template_path(@template),
+                    alert: "The checked file has expired. Upload it again."
+        return
+      end
+
+      import = MockExams::QuestionImport.new(@template, csv_text)
+      set_number = import.save!
+      Rails.cache.delete(import_cache_key(params[:token].to_s))
+      redirect_to review_set_admin_mock_exam_template_path(@template, set: set_number),
+                  notice: "#{import.ok_rows.size} questions imported as an unpublished set. Review and publish it."
+    end
+
+    def question_template
+      send_data MockExams::QuestionImport.template_csv, filename: "mock-test-questions.csv", type: "text/csv"
+    end
+
     def diagnostics
       @template = MockExamTemplate.find(params[:id])
       @sets_data = @template.available_sets
 
       @set_details = @sets_data.keys.sort.map do |set_num|
         questions = @template.set_questions(set_num)
-        existing_by_section = existing.unscope(:order).group(:section_name).count
+        by_section = questions.unscope(:order).group(:section_name).count
 
         sections = @template.sections_config.map do |sc|
           have = by_section[sc["name"]] || 0
@@ -295,9 +349,27 @@ module Admin
       end
     end
 
+    def import_cache_key(token)
+      "admin/mock_exam_import/#{current_user.id}/#{token}"
+    end
+
+    # Sections from the table rows (blank names are the empty rows for adding one)
+    def sections_from_rows(rows)
+      rows.filter_map do |row|
+        name = row[:name].to_s.strip
+        next if name.blank?
+
+        section = { "name" => name, "count" => row[:count].to_i, "type" => row[:type].presence || "knowledge" }
+        topics = row[:topics].to_s.split(/[;,]/).map(&:strip).compact_blank
+        section["topics"] = topics if topics.any?
+        section["duration_minutes"] = row[:duration_minutes].to_i if row[:duration_minutes].to_i.positive?
+        section
+      end
+    end
+
     def template_params
       permitted = params.require(:mock_exam_template).permit(
-        :title, :slug, :description, :exam_category, :total_questions,
+        :title, :slug, :description, :total_questions,
         :duration_minutes, :marks_per_correct, :negative_marks_per_wrong,
         :question_display_mode, :difficulty_level, :ai_prompt_context,
         :has_calculator, :has_scratchpad, :active, :published,
@@ -306,6 +378,11 @@ module Admin
 
       if permitted[:sections_config].is_a?(String)
         permitted[:sections_config] = JSON.parse(permitted[:sections_config])
+      end
+      sections = params[:mock_exam_template][:sections]
+      if sections.present?
+        rows = sections.respond_to?(:values) ? sections.values : sections
+        permitted[:sections_config] = sections_from_rows(rows.map { |row| row.permit(:name, :count, :type, :topics, :duration_minutes) })
       end
 
       tag_name = params[:mock_exam_template][:tag_name].presence

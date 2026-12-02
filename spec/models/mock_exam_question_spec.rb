@@ -13,7 +13,7 @@ RSpec.describe MockExamQuestion, type: :model do
   describe "associations" do
     it { is_expected.to belong_to(:mock_exam_template) }
     it { is_expected.to belong_to(:mock_exam_attempt).optional }
-    it { is_expected.to have_many(:mock_exam_responses).dependent(:destroy) }
+    it { is_expected.to have_many(:mock_exam_responses).dependent(:restrict_with_error) }
   end
 
   describe "options validation" do

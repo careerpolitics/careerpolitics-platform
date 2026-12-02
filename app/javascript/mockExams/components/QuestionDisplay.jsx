@@ -1,6 +1,9 @@
 import { h } from 'preact';
 import { KatexText, KatexHtml, hasMath } from './KatexRenderer';
 import { useQuestionTranslation } from '../useQuestionTranslation';
+import { locale } from '@utilities/locale';
+
+const t = (key, params) => locale(`views.mock_exams.js.question.${key}`, params);
 
 export function QuestionDisplay({
                                   question,
@@ -13,8 +16,7 @@ export function QuestionDisplay({
                                 }) {
   const q = question;
   const wantsHindi = language === 'hi';
-  // Resolves Hindi text from pre-translated columns, then machine translation,
-  // then the original English (with usedFallback set so we can show a notice).
+  // Hindi from the stored translations; English where there is none (usedFallback: a notice is shown).
   const {
     questionText,
     options,
@@ -32,29 +34,22 @@ export function QuestionDisplay({
       {/* Question header */}
       <div class="flex items-center justify-between mb-3">
         <div class="flex items-center gap-2">
-          <span class="fw-bold" style={{
-            background: 'var(--accent-brand)', color: '#fff',
-            padding: '3px 12px', borderRadius: '6px',
-            fontSize: '0.8rem', letterSpacing: '0.02em',
-          }}>
-            Q. {questionNumber || q.position}
+          <span class="fw-bold mock-question__number">
+            {t('number', { number: questionNumber || q.position })}
           </span>
           <span class="crayons-tag crayons-tag--monochrome fs-xs">
             {q.section_name}
           </span>
         </div>
         {totalQuestions > 0 && (
-          <span class="fs-xs color-secondary" style={{
-            background: 'var(--card-secondary-bg)',
-            padding: '2px 8px', borderRadius: '4px',
-          }}>
-            {questionNumber || q.position} of {totalQuestions}
+          <span class="fs-xs color-secondary mock-question__position">
+            {t('position', { number: questionNumber || q.position, total: totalQuestions })}
           </span>
         )}
       </div>
 
       {/* Question text */}
-      <div class="mb-4 fs-l" style={{ lineHeight: '1.6' }}>
+      <div class="mb-4 fs-l mock-question__text">
         {showQuestionHtml ? (
           <div dangerouslySetInnerHTML={{ __html: q.question_html }} />
         ) : (
@@ -62,20 +57,18 @@ export function QuestionDisplay({
         )}
       </div>
 
-      {/* Translation fallback notice — shown when on-demand translation failed
-          and we are displaying the original English instead of a blank. */}
+      {/* No stored Hindi for (part of) this question: the English is shown instead */}
       {usedFallback && (
         <p class="fs-xs color-secondary mb-3" role="status">
-          Translation unavailable — showing the original English.
+          {t('hindi_fallback')}
         </p>
       )}
 
       {/* Question SVG (visual reasoning) */}
       {q.question_svg && (
         <div
-          class="mb-4 flex justify-center"
+          class="mb-4 flex justify-center mock-question__figure"
           dangerouslySetInnerHTML={{ __html: q.question_svg }}
-          style={{ maxWidth: '300px', margin: '0 auto' }}
         />
       )}
 
@@ -87,61 +80,27 @@ export function QuestionDisplay({
           const isCorrect = isReview && opt.key === q.correct_option_key;
           const isWrong = isReview && isSelected && !isCorrect;
 
-          let borderColor = 'var(--card-border)';
-          let bgColor = 'transparent';
-          if (isReview) {
-            if (isCorrect) {
-              borderColor = 'var(--accent-success)';
-              bgColor = 'rgba(0,128,0,0.05)';
-            } else if (isWrong) {
-              borderColor = 'var(--accent-danger)';
-              bgColor = 'rgba(255,0,0,0.05)';
-            }
-          } else if (isSelected) {
-            borderColor = 'var(--accent-brand)';
-            bgColor = 'var(--accent-brand-a10)';
-          }
+          let state = isSelected ? ' mock-option--picked' : '';
+          if (isCorrect) state += ' mock-option--correct';
+          else if (isWrong) state += ' mock-option--wrong';
+          else if (isSelected && !isReview) state += ' mock-option--selected';
 
           return (
             <button
               key={opt.key}
-              class="p-3 radius-default flex items-start gap-3 text-left"
-              style={{
-                border: `2px solid ${borderColor}`,
-                background: bgColor,
-                cursor: isReview ? 'default' : 'pointer',
-                width: '100%',
-                minHeight: '48px',
-                transition: 'all 0.15s ease',
-                position: 'relative',
-              }}
-              onMouseEnter={(e) => { if (!isReview) e.currentTarget.style.transform = 'translateX(2px)'; }}
-              onMouseLeave={(e) => { e.currentTarget.style.transform = 'none'; }}
+              type="button"
+              class={`p-3 radius-default flex items-start gap-3 text-left mock-option${state}`}
+              aria-pressed={isReview ? undefined : isSelected}
               onClick={() => !isReview && onSelectOption(opt.key)}
               disabled={isReview}
             >
-              <span
-                class="fw-bold flex-shrink-0"
-                style={{
-                  width: '28px',
-                  height: '28px',
-                  borderRadius: '50%',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  background: isSelected ? 'var(--accent-brand)' : 'var(--card-secondary-bg)',
-                  color: isSelected ? 'white' : 'inherit',
-                  fontSize: '0.85rem',
-                }}
-              >
-                {opt.key}
-              </span>
-              <div style={{ flex: 1 }}>
+              <span class="fw-bold flex-shrink-0 mock-option__key">{opt.key}</span>
+              <div class="mock-option__body">
                 {opt.svg ? (
                   <div class="flex items-center gap-3">
                     <div
+                      class="mock-option__figure"
                       dangerouslySetInnerHTML={{ __html: opt.svg }}
-                      style={{ maxWidth: '100px', maxHeight: '100px' }}
                     />
                     {optText && <KatexText text={optText} />}
                   </div>
@@ -152,10 +111,10 @@ export function QuestionDisplay({
                 )}
               </div>
               {isReview && isCorrect && (
-                <span style={{ color: 'var(--accent-success)', fontSize: '1.2rem' }}>✓</span>
+                <span class="mock-option__mark mock-option__mark--correct" role="img" aria-label={t('correct')}>✓</span>
               )}
               {isReview && isWrong && (
-                <span style={{ color: 'var(--accent-danger)', fontSize: '1.2rem' }}>✗</span>
+                <span class="mock-option__mark mock-option__mark--wrong" role="img" aria-label={t('wrong')}>✗</span>
               )}
             </button>
           );
@@ -165,10 +124,9 @@ export function QuestionDisplay({
       {/* Explanation (review mode) */}
       {isReview && explanation && (
         <div
-          class="mt-4 p-4 radius-default"
-          style={{ background: 'var(--card-secondary-bg)' }}
+          class="mt-4 p-4 radius-default mock-question__note"
         >
-          <h4 class="fw-bold mb-2">Explanation</h4>
+          <h4 class="fw-bold mb-2">{t('explanation')}</h4>
           {showExplanationHtml ? (
             <div dangerouslySetInnerHTML={{ __html: q.explanation_html }} />
           ) : (
@@ -180,10 +138,9 @@ export function QuestionDisplay({
       {/* Solution steps (review mode, maths) */}
       {isReview && q.solution_steps && (
         <div
-          class="mt-3 p-4 radius-default"
-          style={{ background: 'var(--card-secondary-bg)' }}
+          class="mt-3 p-4 radius-default mock-question__note"
         >
-          <h4 class="fw-bold mb-2">Solution Steps</h4>
+          <h4 class="fw-bold mb-2">{t('solution_steps')}</h4>
           {q.solution_steps_html && !hasMath(q.solution_steps) ? (
             <div dangerouslySetInnerHTML={{ __html: q.solution_steps_html }} />
           ) : (

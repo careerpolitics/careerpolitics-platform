@@ -1,5 +1,6 @@
 module PushNotifications
   class Send
+    DELIVERY_DELAY = 2.seconds
     def self.call(user_ids:, body:, payload:, title: nil)
       new(user_ids: user_ids, body: body, payload: payload, title: title).call
     end
@@ -23,12 +24,11 @@ module PushNotifications
         Rails.error.report(e, handled: true, context: { device_id: device.id })
       end
 
-      # perform_in(30.seconds) is key: The background worker will execute Rpush.push which will send out all
-      # pending notifications. This means we don't need to run it for every PN. PushNotifications::DeliverWorker
-      # has a constraint that will execute the job only once (30 seconds from now). So if we need to send 1 PN
-      # every 5 seconds we only execute this once every 30s (no duplicate/unnecessary processing).
-      # If no PNs are scheduled to be sent for a 6h span then 0 jobs are executed.
-      PushNotifications::DeliverWorker.perform_in(30.seconds) if relation.any?
+      # The background worker runs Rpush.push, which sends out all pending notifications, so it doesn't need
+      # to run for every PN: DeliverWorker's lock coalesces the jobs scheduled while one is waiting. A short
+      # delay still batches notifications created together (one comment notifying many people) while
+      # delivering within seconds. If no PNs are scheduled, no jobs run.
+      PushNotifications::DeliverWorker.perform_in(DELIVERY_DELAY) if relation.any?
     end
   end
 end

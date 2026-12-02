@@ -1,7 +1,7 @@
 require "rails_helper"
 
 RSpec.describe "RazorpaySubscriptions" do
-  let(:user) { create(:user) }
+  let(:user) { create(:user, created_at: 2.days.ago) }
   let(:razorpay_key_id) { "rzp_test_key123" }
   let(:razorpay_key_secret) { "rzp_test_secret456" }
   let(:monthly_amount_paise) { 9900 }
@@ -99,6 +99,19 @@ RSpec.describe "RazorpaySubscriptions" do
       expect(json["order_id"]).to eq("order_test789")
       expect(json["key_id"]).to eq(razorpay_key_id)
       expect(json["amount"]).to eq(9900)
+
+      pending = user.cp_subscriptions.pending.last
+      expect(pending).to have_attributes(razorpay_order_id: "order_test789", plan_type: "monthly", amount_cents: 9900)
+    end
+
+    it "fixes an unknown plan to monthly" do
+      allow(HTTParty).to receive(:post).and_return(
+        razorpay_response(success: true, body: { "id" => "order_odd", "amount" => 9900, "currency" => "INR" }),
+        )
+
+      post subscriptions_path, params: { plan_type: "lifetime" }, as: :json
+
+      expect(user.cp_subscriptions.pending.last.plan_type).to eq("monthly")
     end
 
     it "sends correct payload to Razorpay Orders API" do
@@ -147,6 +160,63 @@ RSpec.describe "RazorpaySubscriptions" do
     context "with valid signature" do
       let(:valid_signature) do
         OpenSSL::HMAC.hexdigest("SHA256", razorpay_key_secret, "#{order_id}|#{payment_id}")
+      end
+      # Saved when the order was created: the plan and amount come from here
+      let!(:pending_subscription) do
+        create(:cp_subscription, :pending, user: user, razorpay_order_id: order_id, plan_type: "monthly", amount_cents: 9900)
+      end
+
+      def confirm(extra = {})
+        post confirm_subscriptions_path, params: {
+          razorpay_payment_id: payment_id, razorpay_order_id: order_id, razorpay_signature: valid_signature,
+        }.merge(extra)
+      end
+
+      it "ignores a plan sent with the confirm (a monthly order stays monthly)" do
+        confirm(plan_type: "yearly")
+
+        subscription = pending_subscription.reload
+        expect(subscription).to be_active
+        expect(subscription.plan_type).to eq("monthly")
+        expect(subscription.current_period_end).to be_within(1.minute).of(1.month.from_now)
+      end
+
+      it "can be confirmed twice (browser and webhook) without a second payment or an error" do
+        confirm
+        confirm
+
+        expect(user.cp_payments.count).to eq(1)
+        expect(flash[:notice]).to include("Welcome to CP++")
+      end
+
+      it "doesn't activate another person's order" do
+        pending_subscription.update!(user: create(:user))
+
+        confirm
+
+        expect(user.reload.roles.pluck(:name)).not_to include("base_subscriber")
+        expect(flash[:error]).to include("couldn't match this payment")
+      end
+
+      it "starts a renewal when the current period ends" do
+        current = create(:cp_subscription, user: user, current_period_end: 3.days.from_now)
+
+        confirm
+
+        expect(pending_subscription.reload.current_period_start).to be_within(1.second).of(current.current_period_end)
+      end
+
+      it "reads an order created before pending subscriptions existed from Razorpay" do
+        pending_subscription.destroy!
+        allow(HTTParty).to receive(:get).and_return(razorpay_response(success: true, body: {
+          "id" => order_id, "amount" => 99_900, "currency" => "INR", "notes" => { "user_id" => user.id.to_s, "plan_type" => "monthly" }
+        }))
+
+        confirm
+
+        subscription = user.cp_subscriptions.find_by(razorpay_order_id: order_id)
+        expect(subscription).to be_active
+        expect(subscription.plan_type).to eq("yearly") # by the amount paid, not the note
       end
 
       it "activates the subscription and creates CpSubscription record" do
@@ -234,6 +304,23 @@ RSpec.describe "RazorpaySubscriptions" do
 
     context "when the user is signed in" do
       before { sign_in user }
+
+      it "gives the trial only once" do
+        create(:cp_subscription, :expired_trial, user: user, status: :expired)
+
+        post free_trial_subscriptions_path
+
+        expect(user.reload.cp_subscriptions.trial.count).to eq(0)
+        expect(flash[:notice]).to include("for new members")
+      end
+
+      it "doesn't give the trial to a brand-new account" do
+        user.update!(created_at: 1.hour.ago)
+
+        post free_trial_subscriptions_path
+
+        expect(user.reload.cp_subscriptions.count).to eq(0)
+      end
 
       it "grants CP++ trial access and creates a CpSubscription with expiry" do
         post free_trial_subscriptions_path

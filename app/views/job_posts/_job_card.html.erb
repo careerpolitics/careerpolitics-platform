@@ -1,0 +1,33 @@
+<%# locals: job_post, saved (Boolean) %>
+<% closed = job_post.closed? %>
+<article class="job-card crayons-card<%= ' job-card--closed' if closed %>">
+  <span class="job-logo" aria-hidden="true"><%= (job_post.organization_name.presence || job_post.title).to_s.scan(/\b[[:alnum:]]/).first(4).join.upcase %></span>
+  <div class="job-card__body">
+    <h3 class="job-card__title">
+      <%# The whole card is clickable through this link (see .job-card__title a::after) %>
+      <%= link_to job_post.title, job_post_path(job_post) %>
+    </h3>
+    <% if job_post.organization_name.present? %>
+      <p class="job-card__org"><%= job_post.organization_name %></p>
+    <% end %>
+    <div class="job-card__chips">
+      <%= job_post_status_chip(job_post) %>
+      <% if job_post.new? && !closed %>
+        <span class="job-chip job-chip--new"><%= t("views.job_posts.status.new") %></span>
+      <% end %>
+    </div>
+    <p class="job-card__meta">
+      <% meta = [] %>
+      <% meta << tag.span { safe_join([tag.b(number_with_delimiter(job_post.vacancies, delimiter: ",")), " ", t("views.job_posts.index.posts")]) } if job_post.vacancies.present? %>
+      <% meta << tag.span(job_post_qualification(job_post)) if job_post_qualification(job_post).present? %>
+      <% if job_post.online_form? && job_post.deadline_at %>
+        <% meta << tag.span { safe_join([t("views.job_posts.index.last_date"), " ", tag.b(l(job_post.deadline_at.to_date, format: :short))]) } %>
+      <% elsif job_post.exam_date %>
+        <% meta << tag.span { safe_join([t("views.job_posts.index.exam"), " ", tag.b(l(job_post.exam_date, format: :short))]) } %>
+      <% end %>
+      <% meta << tag.span(job_post.state) if job_post.state.present? && job_post.state != "All India" %>
+      <%= safe_join(meta, tag.span("·", class: "job-card__dot", aria: { hidden: true })) %>
+    </p>
+  </div>
+  <%= render "job_posts/save_button", job_post: job_post, saved: saved, compact: true %>
+</article>

@@ -3,6 +3,7 @@
     <h1 class="crayons-title"><%= @template.title %></h1>
     <div class="flex gap-2">
       <%= link_to "Diagnostics", diagnostics_admin_mock_exam_template_path(@template), class: "c-btn c-btn--primary" %>
+      <%= link_to "Import questions (CSV)", import_questions_admin_mock_exam_template_path(@template), class: "c-btn c-btn--secondary" %>
       <%= link_to "Edit", edit_admin_mock_exam_template_path(@template), class: "c-btn c-btn--secondary" %>
       <%= link_to "Public Page", mock_exam_path(slug: @template.slug), target: "_blank", class: "c-btn c-btn--secondary" %>
       <%= link_to "Back", admin_mock_exam_templates_path, class: "c-btn c-btn--secondary" %>
@@ -17,8 +18,8 @@
         <dd><code><%= @template.slug %></code></dd>
         <dt class="fw-bold">Tag:</dt>
         <dd><%= @template.tag ? link_to(@template.tag.name, "/t/#{@template.tag.name}", target: "_blank") : "None" %></dd>
-        <dt class="fw-bold">Category:</dt>
-        <dd><%= @template.exam_category.titleize %></dd>
+        <dt class="fw-bold">Exam (tag):</dt>
+        <dd><%= @template.tag ? "##{@template.tag.name}" : "—" %></dd>
         <dt class="fw-bold">Questions:</dt>
         <dd><%= @template.total_questions %></dd>
         <dt class="fw-bold">Duration:</dt>

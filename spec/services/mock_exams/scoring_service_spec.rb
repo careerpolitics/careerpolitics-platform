@@ -64,9 +64,16 @@ RSpec.describe MockExams::ScoringService do
       expect(attempt.unanswered_count).to eq(1)
     end
 
-    it "computes accuracy_percent" do
+    it "computes accuracy_percent of the questions answered" do
       result
-      expect(attempt.accuracy_percent).to eq(60.0)
+      expect(attempt.accuracy_percent).to eq(75.0) # 3 of 4 answered
+    end
+
+    it "ranks against first attempts only" do
+      create(:mock_exam_attempt, :submitted, mock_exam_template: template, total_score: 9.0, ranked: false)
+      result
+      expect(attempt.rank).to eq(1)
+      expect(attempt.percentile).to eq(100.0)
     end
 
     it "computes section_scores" do
@@ -120,9 +127,9 @@ RSpec.describe MockExams::ScoringService do
       expect(attempt.avg_time_per_question).to eq(34.0)
     end
 
-    it "triggers stats refresh worker" do
+    it "leaves the stats refresh to the timer (no refresh on every submit)" do
       result
-      expect(MockExams::RefreshTemplateStatsWorker).to have_received(:perform_async).with(template.id)
+      expect(MockExams::RefreshTemplateStatsWorker).not_to have_received(:perform_async)
     end
   end
 end

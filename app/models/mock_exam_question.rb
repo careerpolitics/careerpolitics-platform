@@ -2,7 +2,8 @@ class MockExamQuestion < ApplicationRecord
   belongs_to :mock_exam_template
   belongs_to :mock_exam_attempt, optional: true
 
-  has_many :mock_exam_responses, dependent: :destroy
+  # A question someone has answered stays (results and solutions show it); unpublish the set instead
+  has_many :mock_exam_responses, dependent: :restrict_with_error
 
   enum :question_type, {
     knowledge: 0,

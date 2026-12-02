@@ -1,6 +1,11 @@
 class MockExamsController < ApplicationController
-  before_action :set_cache_control_headers, only: %i[index show], unless: -> { request.format.json? }
-  before_action :authenticate_user!, only: %i[dashboard show sets leaderboard stats]
+  PER_PAGE = 20
+  TABS = %w[for_you all attempted in_progress].freeze
+
+  # Signed-out pages are the same for everyone (edge-cached); signed in, they show the person's progress
+  before_action :set_cache_control_headers, only: %i[index show], unless: -> { request.format.json? || user_signed_in? }
+  # The list and the test pages are public (search engines too); starting a test needs an account
+  before_action :authenticate_user!, only: %i[dashboard sets leaderboard stats]
   before_action :set_template_by_slug, only: %i[show leaderboard stats sets]
 
   rescue_from ActiveRecord::RecordNotFound do
@@ -8,17 +13,16 @@ class MockExamsController < ApplicationController
   end
 
   def index
-    @mock_exam_templates = MockExamTemplate
-                             .active_published
-                             .for_subforem(RequestStore.store[:subforem])
-                             .includes(:mock_exam_template_stat, :tag)
-                             .order(created_at: :desc)
-
     respond_to do |format|
-      format.html
+      format.html { load_listing }
       format.json do
+        @mock_exam_templates = MockExamTemplate
+                                 .active_published
+                                 .for_subforem(RequestStore.store[:subforem])
+                                 .includes(:mock_exam_template_stat, :tag)
+                                 .order(created_at: :desc)
         followed = if current_user
-                     current_user.follows.where(followable_type: "Tag")
+                     current_user.follows.where(followable_type: "ActsAsTaggableOn::Tag")
                                  .includes(:followable)
                                  .filter_map { |f| f.followable ? { id: f.followable.id, name: f.followable.name } : nil }
                    else
@@ -46,7 +50,7 @@ class MockExamsController < ApplicationController
     @stats = @template.mock_exam_template_stat
 
     respond_to do |format|
-      format.html
+      format.html { load_test_page }
       format.json do
         render json: template_json(@template).merge(
           stats: @stats ? stats_json(@stats) : nil,
@@ -67,6 +71,51 @@ class MockExamsController < ApplicationController
   end
 
   def sets
+    render json: { sets: build_sets_data }
+  end
+
+  def stats
+    stat = @template.mock_exam_template_stat
+    render json: stat ? full_stats_json(stat) : { error: "No stats available" }
+  end
+
+
+  def dashboard
+    attempts = current_user.mock_exam_attempts
+                           .submitted_or_timed_out
+                           .includes(:mock_exam_template)
+                           .order(submitted_at: :desc)
+                           .limit(50)
+
+    completed = attempts.count
+    scores = attempts.pluck(:accuracy_percent).compact
+
+    respond_to do |format|
+      format.html
+      format.json do
+        policy = MockExamAttemptPolicy.new(current_user, MockExamAttempt)
+        render json: {
+          total_attempts: current_user.mock_exam_attempts.count,
+          completed_attempts: completed,
+          best_score: scores.max,
+          avg_accuracy: scores.any? ? (scores.sum / scores.size).round(1) : nil,
+          streak_days: calculate_streak,
+          trend: attempts.first(20).reverse.map do |a|
+            { accuracy_percent: a.accuracy_percent, date: a.submitted_at&.to_date }
+          end,
+          section_accuracy: build_section_accuracy(attempts),
+          attempts: attempts.map { |a| dashboard_attempt_json(a) },
+          is_premium: current_user.cached_base_subscriber?,
+          trial_attempts_remaining: policy.daily_attempts_remaining,
+          upgrade_url: new_subscription_path
+        }
+      end
+    end
+  end
+
+  private
+
+  def build_sets_data
     published = @template.published_sets
     set_numbers = published.keys
 
@@ -79,8 +128,9 @@ class MockExamsController < ApplicationController
                                .for_template(@template)
                                .submitted_or_timed_out
                                .where(pool_set: set_numbers)
-                               .order(total_score: :desc, submitted_at: :desc)
-                               .index_by(&:pool_set)
+                               .order(Arel.sql("total_score DESC NULLS LAST"), submitted_at: :asc)
+                               .group_by(&:pool_set)
+                               .transform_values(&:first)
                  else
                    {}
                  end
@@ -129,48 +179,80 @@ class MockExamsController < ApplicationController
         difficulty_breakdown: set_difficulties
       }
     end
-    render json: { sets: sets_data }
+    sets_data
   end
 
-  def stats
-    stat = @template.mock_exam_template_stat
-    render json: stat ? full_stats_json(stat) : { error: "No stats available" }
+  # The list: tabs (for you = followed tags, all, attempted, in progress) and filters, all in the URL
+  def load_listing
+    @filters = params.slice(:tab, :tag, :difficulty, :fresh).permit(:tab, :tag, :difficulty, :fresh).to_h.symbolize_keys.compact_blank
+    base = MockExamTemplate.active_published.for_subforem(RequestStore.store[:subforem])
+    @followed_tag_names = current_user ? current_user.cached_followed_tag_names : []
+    mine = current_user ? current_user.mock_exam_attempts : MockExamAttempt.none
+    @running = mine.in_progress.where("expires_at > ?", Time.current).includes(:mock_exam_template)
+      .order(created_at: :desc).to_a
+    @bests = mine.submitted_or_timed_out
+      .select("DISTINCT ON (mock_exam_template_id) mock_exam_attempts.*")
+      .order(Arel.sql("mock_exam_template_id, total_score DESC NULLS LAST"))
+      .index_by(&:mock_exam_template_id)
+
+    for_you = base.joins(:tag).where(tags: { name: @followed_tag_names })
+    @tab_counts = {
+      "for_you" => @followed_tag_names.any? ? for_you.count : 0,
+      "all" => base.count,
+      "attempted" => @bests.size,
+      "in_progress" => @running.size
+    }
+    @tab = @filters[:tab].presence_in(TABS) || (@tab_counts["for_you"].positive? ? "for_you" : "all")
+
+    scope = case @tab
+            when "for_you" then for_you
+            when "attempted" then base.where(id: @bests.keys)
+            when "in_progress" then base.where(id: @running.map(&:mock_exam_template_id))
+            else base
+            end
+    scope = scope.where(tag_id: Tag.where(name: @filters[:tag]).select(:id)) if @filters[:tag]
+    scope = scope.where(difficulty_level: @filters[:difficulty]) if MockExamTemplate.difficulty_levels.key?(@filters[:difficulty])
+    scope = scope.where.not(id: @bests.keys) if @filters[:fresh] && @bests.any?
+    @templates = scope.includes(:tag, :mock_exam_template_stat).order(created_at: :desc).page(params[:page]).per(PER_PAGE)
+
+    @published_counts = MockExamQuestion
+                          .where(mock_exam_template_id: @templates.map(&:id), mock_exam_attempt_id: nil, set_published: true)
+                          .where.not(pool_set: nil)
+                          .group(:mock_exam_template_id)
+                          .distinct.count(:pool_set)
+    @filter_tags = Tag.where(id: base.select(:tag_id)).order(:name)
+    @filter_tag = @filters[:tag] && Tag.find_by(name: @filters[:tag])
+    @jobs_by_tag = open_jobs_by_tag(@templates.filter_map { |template| template.tag&.name })
+    @attempts_left = premium_attempts_remaining
   end
 
-  def dashboard
-    attempts = current_user.mock_exam_attempts
-                           .submitted_or_timed_out
-                           .includes(:mock_exam_template)
-                           .order(submitted_at: :desc)
-                           .limit(50)
+  # One open recruitment per tag (the next to close), for the line on each test card
+  def open_jobs_by_tag(tag_names)
+    categories = JobPost::CATEGORY_TAGS.select { |_category, tag| tag_names.include?(tag) }.keys
+    return {} if categories.empty?
 
-    completed = attempts.count
-    scores = attempts.pluck(:accuracy_percent).compact
-
-    respond_to do |format|
-      format.html
-      format.json do
-        policy = MockExamAttemptPolicy.new(current_user, MockExamAttempt)
-        render json: {
-          total_attempts: current_user.mock_exam_attempts.count,
-          completed_attempts: completed,
-          best_score: scores.max,
-          avg_accuracy: scores.any? ? (scores.sum / scores.size).round(1) : nil,
-          streak_days: calculate_streak,
-          trend: attempts.first(20).reverse.map do |a|
-            { accuracy_percent: a.accuracy_percent, date: a.submitted_at&.to_date }
-          end,
-          section_accuracy: build_section_accuracy(attempts),
-          attempts: attempts.map { |a| dashboard_attempt_json(a) },
-          is_premium: current_user.cached_base_subscriber?,
-          trial_attempts_remaining: policy.daily_attempts_remaining,
-          upgrade_url: new_subscription_path
-        }
-      end
-    end
+    JobPost.available.where(category: categories)
+      .reorder(Arel.sql("job_posts.deadline_at ASC NULLS LAST"), published_at: :desc)
+      .limit(50)
+      .group_by { |job| JobPost::CATEGORY_TAGS[job.category] }
+      .transform_values(&:first)
   end
 
-  private
+  # The public test page; signed in, with the person's sets, scores and a running attempt
+  def load_test_page
+    @running = current_user&.mock_exam_attempts&.in_progress&.for_template(@template)
+      &.where("expires_at > ?", Time.current)&.order(created_at: :desc)&.first
+    @sets = build_sets_data
+    @leaders = build_leaderboard_entries(limit: 5)
+    @related_jobs = @template.related_job_posts.to_a
+    @saved_job_ids = if current_user && @related_jobs.any?
+                       current_user.saved_jobs.where(job_post_id: @related_jobs.map(&:id)).pluck(:job_post_id).to_set
+                     else
+                       Set.new
+                     end
+    @can_attempt = can_attempt?
+    @attempts_left = premium_attempts_remaining
+  end
 
   def template_json(template)
     {
@@ -178,7 +260,6 @@ class MockExamsController < ApplicationController
       title: template.title,
       slug: template.slug,
       description: template.description,
-      exam_category: template.exam_category,
       total_questions: template.total_questions,
       duration_minutes: template.duration_minutes,
       marks_per_correct: template.marks_per_correct,
@@ -221,8 +302,9 @@ class MockExamsController < ApplicationController
       )
   end
 
-  def build_leaderboard_entries
-    scope = @template.mock_exam_attempts.submitted_or_timed_out
+  # First attempts only (a retake already knows the answers); one entry per person and set
+  def build_leaderboard_entries(limit: 20)
+    scope = @template.mock_exam_attempts.submitted_or_timed_out.ranked
 
     case params[:filter]
     when "week"
@@ -233,20 +315,22 @@ class MockExamsController < ApplicationController
 
     scope = scope.where(pool_set: params[:set]) if params[:set].present?
 
-    best_attempt_ids = scope
-                         .select("DISTINCT ON (user_id, pool_set) id")
-                         .order(Arel.sql("user_id, pool_set, total_score DESC NULLS LAST, " \
-                                           "EXTRACT(EPOCH FROM (submitted_at - started_at)) ASC NULLS LAST, " \
-                                           "submitted_at ASC"))
-                         .map(&:id)
+    # One per person and set, chosen in the database (a subquery, not every id loaded into Ruby)
+    best_attempts = scope
+                      .select("DISTINCT ON (user_id, pool_set) id")
+                      .order(Arel.sql("user_id, pool_set, total_score DESC NULLS LAST, " \
+                                        "EXTRACT(EPOCH FROM (submitted_at - started_at)) ASC NULLS LAST, " \
+                                        "submitted_at ASC"))
 
     attempts = MockExamAttempt
-                 .where(id: best_attempt_ids)
+                 .where(id: best_attempts)
                  .order(total_score: :desc)
                  .order(Arel.sql("EXTRACT(EPOCH FROM (submitted_at - started_at)) ASC NULLS LAST"))
                  .order(submitted_at: :asc)
-                 .limit(20)
+                 .limit(limit)
                  .includes(:user)
+                 .to_a
+    labels = @template.set_labels(attempts.map(&:pool_set))
 
     attempts.map do |attempt|
       {
@@ -259,7 +343,7 @@ class MockExamsController < ApplicationController
         max_possible_score: attempt.max_possible_score,
         accuracy_percent: attempt.accuracy_percent,
         pool_set: attempt.pool_set,
-        set_label: attempt.pool_set ? @template.set_label(attempt.pool_set) : nil,
+        set_label: labels[attempt.pool_set],
         time_taken_seconds: if attempt.submitted_at && attempt.started_at
                               (attempt.submitted_at - attempt.started_at).to_i
                             end
@@ -285,8 +369,9 @@ class MockExamsController < ApplicationController
     attempts.pluck(:section_scores).compact.each do |scores|
       scores.each do |name, data|
         section_data[name] ||= { correct: 0, total: 0 }
+        # Accuracy of the questions answered, as in the results (scoring stores "incorrect")
         section_data[name][:correct] += data["correct"] || 0
-        section_data[name][:total] += (data["correct"] || 0) + (data["wrong"] || 0) + (data["unanswered"] || 0)
+        section_data[name][:total] += (data["correct"] || 0) + (data["incorrect"] || 0)
       end
     end
 
@@ -295,21 +380,18 @@ class MockExamsController < ApplicationController
     end
   end
 
+  # Days in a row with a finished test, up to today (or yesterday, if none today yet)
   def calculate_streak
     dates = current_user.mock_exam_attempts
                         .where("submitted_at >= ?", 90.days.ago)
                         .where.not(submitted_at: nil)
                         .pluck(Arel.sql("DISTINCT DATE(submitted_at)"))
-                        .sort
-                        .reverse
-
+                        .to_set
+    day = dates.include?(Date.current) ? Date.current : Date.current - 1.day
     streak = 0
-    check_date = Date.current
-    dates.each do |d|
-      break unless d == check_date || d == check_date - 1.day
-
-      streak += 1 if d == check_date
-      check_date = d - 1.day
+    while dates.include?(day)
+      streak += 1
+      day -= 1.day
     end
     streak
   end

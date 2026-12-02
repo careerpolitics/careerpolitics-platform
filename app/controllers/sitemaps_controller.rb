@@ -73,9 +73,10 @@ class SitemapsController < ApplicationController
         .where(supported: true)
         .limit(RESULTS_LIMIT).offset(offset).pluck(:name, :updated_at)
     when "jobs"
+      # The job pages themselves (open posts only; closed ones are noindex)
       @jobs = JobPost.available.recent
         .limit(RESULTS_LIMIT).offset(offset)
-        .pluck(:link, :updated_at)
+        .pluck(:slug, :updated_at)
     when "mockexams"
       @mock_exams = MockExamTemplate.active_published
         .order(created_at: :desc)

@@ -6,10 +6,34 @@ en:
         # -------------------------
         # Comment Notifications
         # -------------------------
+        # -------------------------
+        # Job Notifications
+        # -------------------------
+        job:
+          alert_title: "New job in #%{tag}"
+          update_title: "New update: %{stage}"
+          last_date: "Last date %{date}"
+          digest_title:
+            one: "%{count} new job in %{tags}"
+            other: "%{count} new jobs in %{tags}"
+          deadline_title:
+            one: "Last date tomorrow: %{title}"
+            other: "%{count} days left to apply: %{title}"
+          deadline_body: "Last date %{date}. Apply on the official site before it closes."
+        mock_exam:
+          new_set_title: "New mock test in #%{tag}"
+          new_set_body: "%{title} · %{questions} questions, %{minutes} min"
+          finish_title: "Finish your test: %{minutes} minutes left"
+          finish_body: "%{title} · %{answered} of %{total} answered"
+        post:
+          from_user_title: "New post from %{name}"
+        weekly_digest:
+          title: "Your week: top posts in %{tags}"
+
         comment:
-          reply_title: "Reply from @%{username}"
-          article_title: "New comment from @%{username}"
-          thread_title: "New comment in thread"
+          reply_title: "@%{username} replied to your comment"
+          article_title: "@%{username} commented on your post"
+          thread_title: "@%{username} commented in a thread you follow"
 
           article_body: "in %{article}: %{comment}"
           thread_body: "in %{article}: %{comment}"

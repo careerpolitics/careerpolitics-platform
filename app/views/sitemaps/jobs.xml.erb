@@ -6,10 +6,10 @@
     <changefreq>weekly</changefreq>
   </url>
 
-  <% @jobs.each do |link, updated_at| %>
-    <% next unless link.present? && link.start_with?("/") %>
+  <% @jobs.each do |slug, updated_at| %>
+    <% next if slug.blank? %>
     <url>
-      <loc><%= app_url(link) %></loc>
+      <loc><%= app_url("/jobs/#{slug}") %></loc>
       <lastmod><%= updated_at.strftime("%F") %></lastmod>
       <changefreq>weekly</changefreq>
     </url>

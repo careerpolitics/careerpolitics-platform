@@ -1,11 +1,16 @@
 import { h } from 'preact';
 import { useState, useEffect, useRef, useCallback } from 'preact/hooks';
+import { Icon } from './Icon';
+import { startPosition } from './ExamCalculator';
+import { locale } from '@utilities/locale';
+
+const t = (key) => locale(`views.mock_exams.js.scratchpad.${key}`);
 
 const STORAGE_KEY_PREFIX = 'mock_exam_scratchpad_';
 
 export function ExamScratchpad({ visible, onClose, attemptId }) {
   const [text, setText] = useState('');
-  const [position, setPosition] = useState({ x: 340, y: 80 });
+  const [position, setPosition] = useState(() => startPosition(320, 340));
   const [size, setSize] = useState({ w: 360, h: 300 });
   const dragging = useRef(false);
   const resizing = useRef(false);
@@ -78,11 +83,11 @@ export function ExamScratchpad({ visible, onClose, attemptId }) {
       resizing.current = false;
     };
 
-    window.addEventListener('mousemove', handleMouseMove);
-    window.addEventListener('mouseup', handleMouseUp);
+    window.addEventListener('pointermove', handleMouseMove);
+    window.addEventListener('pointerup', handleMouseUp);
     return () => {
-      window.removeEventListener('mousemove', handleMouseMove);
-      window.removeEventListener('mouseup', handleMouseUp);
+      window.removeEventListener('pointermove', handleMouseMove);
+      window.removeEventListener('pointerup', handleMouseUp);
     };
   }, []);
 
@@ -97,89 +102,36 @@ export function ExamScratchpad({ visible, onClose, attemptId }) {
 
   return (
     <div
-      style={{
-        position: 'fixed',
-        left: `${position.x}px`,
-        top: `${position.y}px`,
-        width: `${size.w}px`,
-        height: `${size.h}px`,
-        zIndex: 999,
-        background: 'var(--card-bg)',
-        border: '1px solid var(--card-border)',
-        borderRadius: '12px',
-        boxShadow: '0 8px 32px rgba(0,0,0,0.15)',
-        display: 'flex',
-        flexDirection: 'column',
-        overflow: 'hidden',
-      }}
+      class="mock-tool mock-scratchpad"
+      style={{ left: `${position.x}px`, top: `${position.y}px`, width: `${size.w}px`, height: `${size.h}px` }}
     >
       {/* Title bar */}
-      <div
-        class="flex items-center justify-between p-2"
-        style={{
-          borderBottom: '1px solid var(--card-border)',
-          cursor: 'move',
-          userSelect: 'none',
-          flexShrink: 0,
-        }}
-        onMouseDown={handleHeaderMouseDown}
-      >
-        <span class="fw-bold fs-s">Scratchpad</span>
+      <div class="flex items-center justify-between p-2 mock-tool__bar" onPointerDown={handleHeaderMouseDown}>
+        <span class="fw-bold fs-s">{t('title')}</span>
         <div class="flex items-center gap-2">
           <button
+            type="button"
+            class="mock-tool__text-button"
             onClick={() => { setText(''); try { localStorage.removeItem(`${STORAGE_KEY_PREFIX}${attemptId}`); } catch {} }}
-            style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: '12px', padding: '2px 6px' }}
-            title="Clear"
           >
-            Clear
+            {t('clear')}
           </button>
-          <button
-            onClick={onClose}
-            style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: '16px', padding: '4px' }}
-          >
-            ✕
+          <button type="button" class="mock-tool__close" onClick={onClose} aria-label={t('close')}>
+            <Icon name="close" />
           </button>
         </div>
       </div>
 
-      {/* Textarea */}
       <textarea
         ref={textareaRef}
+        class="mock-scratchpad__text"
         value={text}
         onInput={handleChange}
-        placeholder="Use this space for rough work..."
-        style={{
-          flex: 1,
-          width: '100%',
-          border: 'none',
-          outline: 'none',
-          resize: 'none',
-          padding: '12px',
-          fontFamily: 'monospace',
-          fontSize: '0.85rem',
-          lineHeight: '1.5',
-          background: 'var(--body-bg)',
-          color: 'inherit',
-        }}
+        placeholder={t('placeholder')}
+        aria-label={t('title')}
       />
 
-      {/* Resize handle */}
-      <div
-        onMouseDown={handleResizeMouseDown}
-        style={{
-          position: 'absolute',
-          bottom: 0,
-          right: 0,
-          width: '16px',
-          height: '16px',
-          cursor: 'nwse-resize',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          color: 'var(--card-border)',
-          fontSize: '10px',
-        }}
-      >
+      <div class="mock-scratchpad__resize" onPointerDown={handleResizeMouseDown} aria-hidden="true">
         ⟋
       </div>
     </div>

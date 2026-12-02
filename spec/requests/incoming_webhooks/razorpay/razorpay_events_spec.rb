@@ -68,8 +68,55 @@ RSpec.describe "IncomingWebhooks::RazorpayEventsController" do
       end
     end
 
+    context "when payment.captured arrives for an order (the browser never confirmed)" do
+      let!(:pending) do
+        create(:cp_subscription, :pending, user: user, razorpay_order_id: "order_abc", plan_type: "monthly", amount_cents: 9900)
+      end
+
+      def deliver(amount)
+        payload = { event: "payment.captured", payload: { payment: { entity: {
+          id: "pay_abc", order_id: "order_abc", amount: amount, method: "card", notes: { user_id: user.id.to_s }
+        } } } }.to_json
+        post "/incoming_webhooks/razorpay_events", params: payload,
+                                                   headers: { "X-Razorpay-Signature" => razorpay_signature(payload), "CONTENT_TYPE" => "application/json" },
+                                                   as: :json
+      end
+
+      it "activates CP++ once, however often it arrives" do
+        deliver(9900)
+        deliver(9900)
+
+        expect(pending.reload).to be_active
+        expect(user.reload.roles.pluck(:name)).to include("base_subscriber")
+        expect(CpPayment.where(razorpay_payment_id: "pay_abc").count).to eq(1)
+        expect(CpPayment.find_by(razorpay_payment_id: "pay_abc").method_type).to eq("card")
+      end
+
+      it "doesn't activate when the amount differs from the order" do
+        deliver(100)
+
+        expect(pending.reload).to be_pending
+      end
+    end
+
+    context "when refund.processed (full refund)" do
+      it "ends the subscription and CP++" do
+        subscription = create(:cp_subscription, user: user)
+        create(:cp_payment, cp_subscription: subscription, user: user, razorpay_payment_id: "pay_r", amount_cents: 9900)
+        user.add_role("base_subscriber")
+        payload = { event: "refund.processed", payload: { refund: { entity: { payment_id: "pay_r", amount: 9900 } } } }.to_json
+
+        post "/incoming_webhooks/razorpay_events", params: payload,
+                                                   headers: { "X-Razorpay-Signature" => razorpay_signature(payload), "CONTENT_TYPE" => "application/json" },
+                                                   as: :json
+
+        expect(subscription.reload).to be_cancelled
+        expect(user.reload.roles.pluck(:name)).not_to include("base_subscriber")
+      end
+    end
+
     context "when an unhandled event type is received" do
-      let(:payload) { { event: "order.paid", payload: {} }.to_json }
+      let(:payload) { { event: "subscription.charged", payload: {} }.to_json }
 
       it "returns :ok and logs the event" do
         signature = razorpay_signature(payload)

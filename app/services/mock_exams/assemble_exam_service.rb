@@ -1,12 +1,7 @@
 module MockExams
+  # Picks the questions for a new attempt: a published set (the one asked for, or one the person hasn't taken
+  # yet), in section order. The questions themselves are used (the bank); the attempt's responses keep the order.
   class AssembleExamService
-    COPY_ATTRS = %w[
-      mock_exam_template_id section_name question_type question_text question_html
-      question_format question_svg options correct_option_key explanation explanation_html
-      solution_steps solution_steps_html difficulty topic_tags text_hi explanation_hi
-      ai_generation_metadata
-    ].freeze
-
     def initialize(template, user, pool_set: nil)
       @template = template
       @user = user
@@ -22,7 +17,7 @@ module MockExams
 
       return nil unless source_questions
 
-      copy_questions_for_attempt(source_questions)
+      order_by_section(source_questions)
     end
 
     attr_reader :pool_set
@@ -49,19 +44,6 @@ module MockExams
 
       @pool_set = chosen_set
       select_from_set
-    end
-
-    def copy_questions_for_attempt(source_questions)
-      ordered = order_by_section(source_questions)
-      ordered.map.with_index(1) do |src, idx|
-        attrs = src.attributes.slice(*COPY_ATTRS)
-        MockExamQuestion.new(attrs.merge(
-          source_question_id: src.id,
-          pool_set: src.pool_set,
-          position: idx,
-          mock_exam_attempt_id: nil,
-          ))
-      end
     end
 
     def order_by_section(questions)

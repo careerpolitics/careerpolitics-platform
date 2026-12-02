@@ -1,0 +1,107 @@
+<%# locals: job_post, url, method, submit_label %>
+<%= form_with model: job_post, url: url, method: method, local: true, class: "job-form" do |form| %>
+  <% if job_post.errors.any? %>
+    <div class="crayons-notice crayons-notice--danger mb-6" role="alert">
+      <p class="fw-bold mb-2"><%= t("views.job_posts.form.errors") %>:</p>
+      <ul class="pl-4">
+        <% job_post.errors.full_messages.each do |message| %>
+          <li><%= message %></li>
+        <% end %>
+      </ul>
+    </div>
+  <% end %>
+
+  <div class="crayons-field">
+    <%= form.label :title, t("views.job_posts.form.title"), class: "crayons-field__label" %>
+    <%= form.text_field :title, required: true, class: "crayons-textfield", placeholder: "SSC CGL 2026 Online Form" %>
+  </div>
+
+  <div class="job-form__row">
+    <div class="crayons-field">
+      <%= form.label :post_type, t("views.job_posts.form.post_type"), class: "crayons-field__label" %>
+      <%= form.select :post_type, JobPost::POST_TYPES.values.map { |type| [job_post_type_label(type), type] },
+                      { include_blank: t("views.job_posts.form.choose") }, class: "crayons-select" %>
+    </div>
+    <div class="crayons-field">
+      <%= form.label :category, t("views.job_posts.form.category"), class: "crayons-field__label" %>
+      <%= form.select :category, JobPost::CATEGORIES.map { |category| [job_post_category_label(category), category] },
+                      { include_blank: t("views.job_posts.form.choose") }, class: "crayons-select" %>
+    </div>
+    <div class="crayons-field">
+      <%= form.label :state, t("views.job_posts.form.state"), class: "crayons-field__label" %>
+      <%= form.select :state, JobPost::STATES, { include_blank: t("views.job_posts.form.choose") }, class: "crayons-select" %>
+    </div>
+  </div>
+
+  <div class="job-form__row">
+    <div class="crayons-field">
+      <%= form.label :organization_name, t("views.job_posts.form.organization"), class: "crayons-field__label" %>
+      <%= form.text_field :organization_name, class: "crayons-textfield" %>
+    </div>
+    <div class="crayons-field">
+      <%= form.label :department, t("views.job_posts.form.department"), class: "crayons-field__label" %>
+      <%= form.text_field :department, class: "crayons-textfield" %>
+    </div>
+  </div>
+
+  <div class="job-form__row">
+    <div class="crayons-field">
+      <%= form.label :deadline_at, t("views.job_posts.form.deadline"), class: "crayons-field__label" %>
+      <%= form.date_field :deadline_at, value: job_post.deadline_at&.to_date, class: "crayons-textfield" %>
+    </div>
+    <div class="crayons-field">
+      <%= form.label :exam_date, t("views.job_posts.form.exam_date"), class: "crayons-field__label" %>
+      <%= form.date_field :exam_date, class: "crayons-textfield" %>
+    </div>
+    <div class="crayons-field">
+      <%= form.label :vacancies, t("views.job_posts.form.vacancies"), class: "crayons-field__label" %>
+      <%= form.number_field :vacancies, min: 1, class: "crayons-textfield" %>
+    </div>
+  </div>
+
+  <fieldset class="crayons-field">
+    <legend class="crayons-field__label"><%= t("views.job_posts.form.qualification_levels") %></legend>
+    <div class="job-form__checks">
+      <%= form.collection_check_boxes :qualification_levels, JobPost::QUALIFICATION_LEVELS, :itself,
+                                      ->(level) { job_post_qualification_label(level) } do |box| %>
+        <label class="crayons-field crayons-field--checkbox"><%= box.check_box(class: "crayons-checkbox") %> <%= box.text %></label>
+      <% end %>
+    </div>
+  </fieldset>
+
+  <div class="crayons-field">
+    <%= form.label :qualification, t("views.job_posts.form.qualification_details"), class: "crayons-field__label" %>
+    <%= form.text_area :qualification, rows: 2, class: "crayons-textfield" %>
+  </div>
+
+  <div class="crayons-field">
+    <%= form.label :description, t("views.job_posts.form.description"), class: "crayons-field__label" %>
+    <%= form.text_area :description, rows: 5, class: "crayons-textfield" %>
+  </div>
+
+  <div class="job-form__row">
+    <div class="crayons-field">
+      <%= form.label :apply_url, t("views.job_posts.form.apply_url"), class: "crayons-field__label" %>
+      <%= form.url_field :apply_url, class: "crayons-textfield", placeholder: "https://" %>
+    </div>
+    <div class="crayons-field">
+      <%= form.label :notification_url, t("views.job_posts.form.notification_url"), class: "crayons-field__label" %>
+      <%= form.url_field :notification_url, class: "crayons-textfield", placeholder: "https://" %>
+    </div>
+  </div>
+  <div class="job-form__row">
+    <div class="crayons-field">
+      <%= form.label :official_website, t("views.job_posts.form.official_website"), class: "crayons-field__label" %>
+      <%= form.url_field :official_website, class: "crayons-textfield", placeholder: "https://" %>
+    </div>
+    <div class="crayons-field">
+      <%= form.label :link, t("views.job_posts.form.link"), class: "crayons-field__label" %>
+      <%= form.text_field :link, class: "crayons-textfield", placeholder: "/the_cp_team/ssc-cgl-2026-syllabus" %>
+    </div>
+  </div>
+
+  <div class="job-form__actions">
+    <%= form.submit submit_label, class: "crayons-btn" %>
+    <%= link_to t("views.job_posts.form.cancel"), job_posts_path, class: "crayons-btn crayons-btn--secondary" %>
+  </div>
+<% end %>

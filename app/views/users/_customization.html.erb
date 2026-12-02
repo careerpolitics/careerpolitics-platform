@@ -147,3 +147,28 @@
     <button class="crayons-btn" type="submit"><%= t("views.settings.custom.save") %></button>
   </div>
 <% end %>
+
+<%# The next page applies the cached theme before the fresh one arrives: cache the new choice now, so
+    the old theme doesn't flash after saving. %>
+<script data-no-instant>
+  (function () {
+    var form = document.getElementById('ux-customization-form');
+    if (!form) return;
+    form.addEventListener('submit', function () {
+      try {
+        var choice = form.querySelector('input[name="users_setting[config_theme]"]:checked');
+        var cached = localStorage.getItem('config_body_class');
+        if (!choice || !cached) return;
+        var themeClass = choice.value.replace(/_/g, '-');
+        var classes = cached.split(' ').filter(function (name) {
+          return ['light-theme', 'system-theme', 'dark-theme', 'ten-x-hacker-theme'].indexOf(name) === -1;
+        });
+        classes.unshift(themeClass);
+        if (themeClass === 'dark-theme') classes.push('ten-x-hacker-theme');
+        localStorage.setItem('config_body_class', classes.join(' '));
+      } catch (e) {
+        // localStorage unavailable: the fresh theme still arrives with the next page's data
+      }
+    });
+  })();
+</script>

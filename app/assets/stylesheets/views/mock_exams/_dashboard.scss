@@ -1,0 +1,127 @@
+// My mock tests (UserMockExamDashboard.jsx)
+.mock-dashboard__upgrade {
+  padding: var(--su-4);
+  margin-bottom: var(--su-4);
+  background: rgba(var(--accent-brand-rgb), 0.1);
+  border: 1px solid var(--accent-brand);
+  border-radius: var(--radius);
+}
+
+.mock-dashboard__upgrade-title {
+  color: var(--accent-brand);
+}
+
+.mock-dashboard__nowrap {
+  white-space: nowrap;
+}
+
+.mock-dashboard__summary {
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+}
+
+.mock-dashboard__charts {
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+}
+
+.mock-dashboard__summary-card {
+  padding: var(--su-4);
+  text-align: center;
+  background: var(--card-secondary-bg);
+  border-radius: var(--radius);
+
+  &--accent {
+    color: var(--button-primary-color);
+    background: var(--accent-brand);
+  }
+}
+
+.mock-dashboard__summary-label {
+  opacity: 0.7;
+}
+
+.mock-dashboard__filters {
+  font-size: var(--fs-xs);
+}
+
+.mock-dashboard__search {
+  flex: 1 1 180px;
+  max-width: 260px;
+
+  .crayons-textfield {
+    height: 32px;
+    font-size: var(--fs-xs);
+  }
+}
+
+.mock-dashboard__sort {
+  margin-left: auto;
+}
+
+.mock-dashboard__filter-label {
+  font-size: var(--fs-xs);
+}
+
+.mock-dashboard__pill.crayons-btn {
+  min-height: 26px;
+  padding: 2px var(--su-2);
+  font-size: var(--fs-xs);
+  border-radius: 12px;
+}
+
+.mock-dashboard__clear.crayons-btn {
+  min-height: 22px;
+  padding: 1px var(--su-2);
+  font-size: var(--fs-xs);
+}
+
+.mock-dashboard__attempt {
+  border: 1px solid var(--card-border);
+}
+
+.mock-dashboard__attempt-title {
+  flex: 1 1 200px;
+}
+
+.mock-dashboard__attempt-stats {
+  font-size: var(--fs-s);
+}
+
+.mock-dashboard__review.crayons-btn {
+  min-height: 32px;
+}
+
+.mock-dashboard__value {
+  &--good { color: var(--accent-success); }
+  &--brand { color: var(--accent-brand); }
+  &--fair { color: var(--accent-warning-darker); }
+  &--poor { color: var(--accent-danger); }
+}
+
+.mock-dashboard__bar {
+  width: 100%;
+  height: 8px;
+  overflow: hidden;
+  background: var(--card-secondary-bg);
+  border-radius: 4px;
+
+  &--thin {
+    height: 4px;
+    margin-top: var(--su-2);
+    border-radius: 2px;
+  }
+}
+
+.mock-dashboard__bar-fill {
+  height: 100%;
+  background: var(--accent-brand);
+  border-radius: inherit;
+  transition: width 0.5s ease;
+
+  &--good { background: var(--accent-success); }
+  &--fair { background: var(--accent-warning); }
+  &--poor { background: var(--accent-danger); }
+}
+
+.mock-dashboard__trend {
+  max-height: 140px;
+}

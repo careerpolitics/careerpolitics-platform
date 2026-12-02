@@ -1,12 +1,219 @@
-<%= content_for :page_meta do %>
-  <title><%= @template.title %> — Mock Exam — <%= community_name %></title>
-  <meta name="description" content="<%= truncate(@template.description || '', length: 160) %>" />
+<% template = @template %>
+<% community = Settings::Community.community_name %>
+<% page_url = URL.url(mock_exam_path(template.slug)) %>
+<% description = strip_tags(template.description.to_s).squish.truncate(160).presence ||
+                 t("views.mock_exams.show.meta_description", title: template.title,
+                                                             questions: t("views.mock_exams.questions", count: template.total_questions),
+                                                             duration: mock_exam_duration(template), marking: mock_exam_marking(template)) %>
+<% content_for :title, "#{template.title} mock test - #{community}" %>
+<% content_for :page_meta do %>
+  <meta name="description" content="<%= description %>">
+  <meta property="og:title" content="<%= template.title %> mock test">
+  <meta property="og:description" content="<%= description %>">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="<%= page_url %>">
+  <link rel="canonical" href="<%= page_url %>">
 <% end %>
 
-<div class="crayons-layout crayons-layout--limited-xl">
-  <div class="crayons-layout__content">
-    <div id="mock-exam-detail" data-props="<%= { slug: @template.slug }.to_json %>"></div>
-  </div>
-</div>
+<script type="application/ld+json"><%= raw json_escape(mock_exam_schema(template).to_json) %></script>
+<script type="application/ld+json"><%= raw json_escape(mock_exam_faq_schema(template).to_json) %></script>
 
-<%= javascript_include_tag "mockExams", defer: true %>
+<% sectional = template.sectional_timing? %>
+<% answered = @running&.mock_exam_responses&.where&.not(selected_option_key: nil)&.count %>
+<% stats = @stats if @stats&.sufficient_data? %>
+
+<div class="job-page mock-page">
+  <article class="job-page__main crayons-card">
+    <% if @running %>
+      <p class="job-notice job-notice--warning"><%= t("views.mock_exams.show.resume_notice", answered: answered, total: template.total_questions) %></p>
+    <% end %>
+
+    <header class="job-head">
+      <span class="job-logo job-logo--large" aria-hidden="true"><%= mock_exam_logo_text(template) %></span>
+      <div>
+        <h1 class="job-head__title"><%= template.title %></h1>
+        <p class="job-head__org">
+          <%= t("views.mock_exams.show.full_test") %> · <%= t("views.mock_exams.index.sets", count: @sets.size) %>
+          <% if (taken = template.mock_exam_template_stat&.total_attempts).to_i.positive? %> · <%= t("views.mock_exams.show.attempts", count: taken) %><% end %>
+        </p>
+      </div>
+    </header>
+
+    <% if template.tag %>
+      <div class="job-card__chips">
+        <%= link_to tag_path(template.tag.name), class: "crayons-tag crayons-tag--monochrome" do %><span class="crayons-tag__prefix">#</span><%= template.tag.name %><% end %>
+        <%# The tag follow: new tests, posts and jobs in #tag (followButtons.js) %>
+        <button class="crayons-btn crayons-btn--s crayons-btn--outlined follow-action-button" data-info="<%= DataInfo.to_json(object: template.tag) %>">
+          <%= t("views.mock_exams.index.follow", tag: template.tag.name) %>
+        </button>
+      </div>
+    <% end %>
+
+    <dl class="job-facts">
+      <div><dt><%= t("views.mock_exams.show.questions") %></dt><dd><%= template.total_questions %></dd></div>
+      <div><dt><%= t("views.mock_exams.show.duration") %></dt><dd><%= mock_exam_duration(template) %><% if sectional %> · <%= t("views.mock_exams.show.timed_sections") %><% end %></dd></div>
+      <div><dt><%= t("views.mock_exams.show.marking") %></dt><dd><%= t("views.mock_exams.show.marking_value", marking: mock_exam_marking(template)) %></dd></div>
+      <div><dt><%= t("views.mock_exams.show.difficulty") %></dt><dd><%= mock_exam_difficulty_label(template.difficulty_level) %></dd></div>
+      <% tools = [(t("views.mock_exams.show.calculator") if template.has_calculator), (t("views.mock_exams.show.scratchpad") if template.has_scratchpad)].compact %>
+      <% if tools.any? %><div><dt><%= t("views.mock_exams.show.tools") %></dt><dd><%= tools.join(", ") %></dd></div><% end %>
+    </dl>
+
+    <% if template.description.present? %>
+      <section class="job-section job-section--text"><%= simple_format(template.description) %></section>
+    <% end %>
+
+    <section class="job-section">
+      <h2><%= t("views.mock_exams.show.sections") %></h2>
+      <table class="job-dates mock-sections">
+        <thead>
+          <tr>
+            <th scope="col"><%= t("views.mock_exams.show.section") %></th>
+            <th scope="col"><%= t("views.mock_exams.show.topics") %></th>
+            <th scope="col"><%= t("views.mock_exams.show.questions") %></th>
+            <% if sectional %><th scope="col"><%= t("views.mock_exams.show.section_time") %></th><% end %>
+          </tr>
+        </thead>
+        <tbody>
+          <% Array(template.sections_config).each do |section| %>
+            <tr>
+              <td><strong><%= section["name"] %></strong></td>
+              <td><%= Array(section["topics"]).join(", ") %></td>
+              <td><%= section["count"] %></td>
+              <% if sectional %><td><%= t("views.mock_exams.minutes", count: section["duration_minutes"].to_i) %></td><% end %>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    </section>
+
+    <section class="job-section">
+      <h2><%= t("views.mock_exams.show.sets") %></h2>
+      <% if @sets.empty? %>
+        <p class="color-base-70"><%= t("views.mock_exams.show.no_sets") %></p>
+      <% else %>
+        <ul class="mock-sets">
+          <% @sets.each do |set| %>
+            <% running_here = @running && @running.pool_set == set[:set_number] %>
+            <% best = set[:user_attempt_data] %>
+            <li class="mock-sets__row">
+              <span class="mock-sets__label">
+                <strong><%= set[:label] %></strong>
+                <small>
+                  <% if running_here %>
+                    <%= t("views.mock_exams.show.set_running") %>
+                  <% elsif best %>
+                    <%= t("views.mock_exams.show.set_best", score: number_with_precision(best[:total_score], precision: 2, strip_insignificant_zeros: true),
+                                                            max: number_with_precision(best[:max_possible_score], precision: 2, strip_insignificant_zeros: true),
+                                                            percentile: best[:percentile].to_f.round) %>
+                  <% else %>
+                    <%= t("views.mock_exams.show.set_new") %> · <%= mock_exam_difficulty_label(set[:difficulty]) %>
+                  <% end %>
+                </small>
+              </span>
+              <% if running_here %>
+                <%= link_to t("views.mock_exams.show.resume", time: distance_of_time_in_words(Time.current, @running.expires_at)),
+                            mock_exam_attempt_path(mock_exam_slug: template.slug, id: @running.id), class: "crayons-btn crayons-btn--s" %>
+              <% elsif user_signed_in? && @can_attempt && !@running %>
+                <%= button_to best ? t("views.mock_exams.show.retake") : t("views.mock_exams.show.start_set"),
+                              mock_exam_attempts_path(mock_exam_slug: template.slug), params: { pool_set: set[:set_number] },
+                              class: "crayons-btn crayons-btn--s #{best ? 'crayons-btn--outlined' : 'crayons-btn--secondary'}",
+                              title: (t("views.mock_exams.show.retake_hint") if best) %>
+              <% end %>
+            </li>
+          <% end %>
+        </ul>
+      <% end %>
+    </section>
+
+    <% if stats %>
+      <section class="job-section">
+        <h2><%= t("views.mock_exams.show.others") %></h2>
+        <div class="mock-tiles">
+          <% [[t("views.mock_exams.show.average"), stats.average_score], [t("views.mock_exams.show.top_score"), stats.highest_score],
+              [t("views.mock_exams.show.median"), stats.median_score]].each do |label, value| %>
+            <div class="mock-tiles__tile crayons-card crayons-card--secondary">
+              <span><%= label %></span>
+              <strong><%= number_with_precision(value, precision: 1, strip_insignificant_zeros: true) %></strong>
+              <small>/ <%= number_with_precision(template.max_possible_score, precision: 1, strip_insignificant_zeros: true) %></small>
+            </div>
+          <% end %>
+          <div class="mock-tiles__tile crayons-card crayons-card--secondary">
+            <span><%= t("views.mock_exams.show.finish_rate") %></span>
+            <strong><%= number_with_precision(stats.completion_rate, precision: 0) %>%</strong>
+          </div>
+        </div>
+      </section>
+    <% end %>
+
+    <% if @leaders.any? %>
+      <section class="job-section">
+        <h2><%= t("views.mock_exams.show.leaderboard") %> <small class="fs-s fw-normal color-base-60"><%= t("views.mock_exams.show.leaderboard_hint") %></small></h2>
+        <ol class="mock-leaders">
+          <% @leaders.each_with_index do |entry, index| %>
+            <li class="mock-leaders__row<%= ' mock-leaders__row--me' if entry[:user_id] == current_user&.id %>">
+              <span class="mock-leaders__rank"><%= index + 1 %></span>
+              <span class="mock-leaders__name"><%= entry[:user_id] == current_user&.id ? t("views.mock_exams.show.you") : entry[:name] %></span>
+              <strong><%= number_with_precision(entry[:total_score], precision: 2, strip_insignificant_zeros: true) %></strong>
+            </li>
+          <% end %>
+        </ol>
+      </section>
+    <% end %>
+
+    <% if @related_jobs.any? %>
+      <section class="job-section">
+        <h2><%= t("views.mock_exams.show.recruitments") %></h2>
+        <div class="jobs-list">
+          <% @related_jobs.each do |job_post| %>
+            <%= render "job_posts/job_card", job_post: job_post, saved: @saved_job_ids.include?(job_post.id) %>
+          <% end %>
+        </div>
+      </section>
+    <% end %>
+
+    <section class="job-section mock-faq">
+      <h2><%= t("views.mock_exams.show.faq") %></h2>
+      <% mock_exam_faq(template).each_with_index do |(question, answer), index| %>
+        <details<%= " open" if index.zero? %>>
+          <summary><%= question %></summary>
+          <p><%= answer %></p>
+        </details>
+      <% end %>
+    </section>
+  </article>
+
+  <%# Phones: a bar fixed to the bottom (above the Android app's tabs); desktop: a sticky card %>
+  <aside class="job-actions" aria-label="<%= t("views.mock_exams.show.start") %>">
+    <div class="job-actions__when">
+      <span class="job-actions__label"><%= t("views.mock_exams.questions", count: template.total_questions) %></span>
+      <strong class="job-actions__date"><%= mock_exam_duration(template) %></strong>
+      <span class="job-actions__left"><%= mock_exam_marking(template) %></span>
+      <% unless @attempts_left.nil? || @running %>
+        <%# Free users: 2 new tests a day (MockExamAttemptPolicy::FREE_DAILY_ATTEMPTS); CP++ is unlimited %>
+        <span class="job-actions__label mock-free-left">
+          <% if @attempts_left.positive? %>
+            <%= t("views.mock_exams.free_left", count: @attempts_left) %>
+          <% else %>
+            <%= t("views.mock_exams.show.limit_reached") %>
+          <% end %>
+          · <%= link_to t("views.mock_exams.unlimited_cta"), new_subscription_path %>
+        </span>
+      <% end %>
+    </div>
+    <% if @running %>
+      <%= link_to t("views.mock_exams.show.resume", time: distance_of_time_in_words(Time.current, @running.expires_at)),
+                  mock_exam_attempt_path(mock_exam_slug: template.slug, id: @running.id), class: "crayons-btn job-actions__apply" %>
+    <% elsif !user_signed_in? %>
+      <%= link_to t("views.mock_exams.show.sign_in_to_start"), new_user_session_path, class: "crayons-btn job-actions__apply" %>
+    <% elsif @sets.empty? %>
+      <span class="crayons-btn crayons-btn--secondary job-actions__apply" aria-disabled="true"><%= t("views.mock_exams.show.start") %></span>
+    <% elsif @can_attempt %>
+      <%# A set the person hasn't taken yet (AssembleExamService) %>
+      <%= button_to t("views.mock_exams.show.start"), mock_exam_attempts_path(mock_exam_slug: template.slug),
+                    class: "crayons-btn w-100", form_class: "job-actions__apply" %>
+    <% else %>
+      <%= link_to t("views.mock_exams.show.limit_reached_cta"), new_subscription_path, class: "crayons-btn job-actions__apply" %>
+    <% end %>
+    <%= render "shared/share_menu", url: page_url, title: "#{template.title} mock test" %>
+  </aside>
+</div>

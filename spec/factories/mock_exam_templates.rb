@@ -3,7 +3,7 @@ FactoryBot.define do
     title { "#{Faker::Lorem.sentence(word_count: 3)} Mock" }
     sequence(:slug) { |n| "mock-exam-#{n}-#{SecureRandom.hex(4)}" }
     description { Faker::Lorem.paragraph }
-    exam_category { :upsc_prelims }
+    tag
     total_questions { 10 }
     duration_minutes { 30 }
     marks_per_correct { 2.0 }
@@ -22,7 +22,6 @@ FactoryBot.define do
     published { true }
 
     trait :with_maths do
-      exam_category { :upsc_csat }
       has_calculator { true }
       sections_config do
         [
@@ -34,6 +33,17 @@ FactoryBot.define do
 
     trait :unpublished do
       published { false }
+    end
+
+    # Timed sections (IBPS style): 10 + 20 minutes
+    trait :sectional do
+      duration_minutes { 30 }
+      sections_config do
+        [
+          { "name" => "General Knowledge", "count" => 5, "type" => "knowledge", "duration_minutes" => 10 },
+          { "name" => "Current Affairs", "count" => 5, "type" => "knowledge", "duration_minutes" => 20 },
+        ]
+      end
     end
   end
 end

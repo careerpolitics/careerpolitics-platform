@@ -131,9 +131,9 @@ RSpec.describe "Mock Exams Leaderboard & Stats" do
              mock_exam_template: template, user: user, pool_set: 2,
              status: :submitted, total_score: 12.0,
              submitted_at: 1.hour.ago, started_at: 2.hours.ago)
-      # Same user, same set (retake) — should NOT produce a duplicate
+      # Same user, same set (retake, not ranked) — should NOT produce a duplicate
       create(:mock_exam_attempt,
-             mock_exam_template: template, user: user, pool_set: 1,
+             mock_exam_template: template, user: user, pool_set: 1, ranked: false,
              status: :submitted, total_score: 8.0,
              submitted_at: 30.minutes.ago, started_at: 1.hour.ago)
 
@@ -148,6 +148,19 @@ RSpec.describe "Mock Exams Leaderboard & Stats" do
       # Best score for set 1 should be 10.0, not 8.0
       set1_entry = entries.find { |e| e["pool_set"] == 1 }
       expect(set1_entry["total_score"]).to eq(10.0)
+    end
+
+    it "lists first attempts only (a retake knows the answers)" do
+      create(:mock_exam_attempt, mock_exam_template: template, user: user, status: :submitted, total_score: 10.0,
+                                 submitted_at: 2.hours.ago, started_at: 3.hours.ago, pool_set: 1)
+      retake = create(:mock_exam_attempt, mock_exam_template: template, user: user, status: :submitted, total_score: 19.0,
+                                          submitted_at: 1.hour.ago, started_at: 2.hours.ago, pool_set: 1, ranked: false)
+
+      get leaderboard_mock_exam_path(slug: template.slug), headers: { "Accept" => "application/json" }
+
+      ids = response.parsed_body["entries"].pluck("attempt_id")
+      expect(ids).not_to include(retake.id)
+      expect(ids.size).to eq(1)
     end
 
     it "limits to 20 entries" do

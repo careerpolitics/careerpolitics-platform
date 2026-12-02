@@ -9,15 +9,20 @@ RSpec.describe "Mock Exams Authentication", type: :request do
       expect(response).to have_http_status(:ok)
     end
 
-    it "is redirected from the mock exam detail page" do
+    it "can view the public test page, with Log in to start" do
       get mock_exam_path(slug: template.slug)
-      expect(response).to have_http_status(:redirect)
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include(template.title)
+      expect(response.body).to include("Log in to start")
+      expect(response.body).to include('"@type":"Quiz"')
     end
 
-    it "is unauthorized for the mock exam detail JSON" do
+    it "gets can_attempt: false in the detail JSON" do
       get mock_exam_path(slug: template.slug), headers: { "Accept" => "application/json" }
 
-      expect(response).to have_http_status(:unauthorized)
+      expect(response).to have_http_status(:ok)
+      expect(response.parsed_body["can_attempt"]).to be(false)
     end
 
     it "is redirected when trying to create an attempt" do
@@ -37,11 +42,8 @@ RSpec.describe "Mock Exams Authentication", type: :request do
   describe "authenticated user" do
     let(:user) { create(:user) }
 
-    before do
-      # Attempting a mock exam is a CP++ (base_subscriber) feature.
-      user.add_role(:base_subscriber)
-      sign_in user
-    end
+    # Every signed-in user can take tests (MockExamAttemptPolicy::FREE_DAILY_ATTEMPTS)
+    before { sign_in user }
 
     it "receives can_attempt: true and user_signed_in: true in JSON", :aggregate_failures do
       get mock_exam_path(slug: template.slug), headers: { "Accept" => "application/json" }

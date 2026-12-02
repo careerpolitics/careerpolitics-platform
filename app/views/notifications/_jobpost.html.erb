@@ -1,0 +1,28 @@
+<%# A job in a followed tag (job_alert) or a new stage of a saved job (job_update): JobPosts::BellNotifications %>
+<% data = notification.json_data %>
+<% job = data["job"] || {} %>
+<div class="crayons-card notification p-4 m:p-6 flex gap-3">
+  <span class="job-logo" aria-hidden="true"><%= (job["organization"].presence || job["title"]).to_s.scan(/\b[[:alnum:]]/).first(4).join.upcase %></span>
+  <div class="flex-1 min-w-0">
+    <p class="fs-s color-base-70 mb-1">
+      <% if notification.action == "job_update" && data["stage"] %>
+        <%= t("views.notifications.job.update", stage: data["stage"]["title"]) %>
+      <% elsif data["tag"] %>
+        <%= t("views.notifications.job.alert", tag: data["tag"]) %>
+      <% else %>
+        <%= t("views.notifications.job.alert_no_tag") %>
+      <% end %>
+      · <%= time_ago_in_words(notification.notified_at || notification.created_at) %>
+    </p>
+    <h3 class="fs-l fw-bold mb-1"><%= link_to job["title"], job["path"], class: "crayons-link" %></h3>
+    <p class="fs-s color-base-70">
+      <% details = [job["organization"]] %>
+      <% if data.dig("stage", "date") %>
+        <% details << l(Date.parse(data["stage"]["date"]), format: :long) %>
+      <% elsif data["last_date"] %>
+        <% details << t("views.job_posts.show.last_date") + " " + l(Date.parse(data["last_date"]), format: :long) %>
+      <% end %>
+      <%= details.compact.join(" · ") %>
+    </p>
+  </div>
+</div>

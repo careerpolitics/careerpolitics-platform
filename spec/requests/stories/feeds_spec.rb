@@ -47,7 +47,7 @@ RSpec.describe "Stories::Feeds" do
         token = response.headers["X-Feed-Visit-Token"]
         expect(token).to be_present
         expect(response_article["feed_config"]).to eq(feed_config.id)
-        expect(response.headers["Cache-Control"]).to eq("private, no-store")
+        expect(response.headers["Cache-Control"]).to eq("private, no-cache")
         expect(response.headers["Surrogate-Control"]).to be_nil
         expect(FeedConfigAssignment.find_by!(user: user).last_rewarded_at).to be_nil
         expect(feed_config.reload.feed_repeat_visits_count).to eq(0)
@@ -1078,7 +1078,7 @@ RSpec.describe "Stories::Feeds" do
         sign_in leader
         get timeframe_stories_feed_path(:latest)
         signed_in_article = response_article
-        expect(response.headers["Cache-Control"]).to eq("private, no-store")
+        expect(response.headers["Cache-Control"]).to eq("private, no-cache")
         expect(signed_in_article).to include("current_user_signed_in" => true, "feed_config" => nil)
         expect(Rails.cache.exist?(Stories::FeedSerializer.cache_key_for(article.reload))).to be(true)
 

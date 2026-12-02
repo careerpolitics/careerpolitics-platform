@@ -367,6 +367,22 @@ class NotifyMailer < ApplicationMailer
     mail(to: @user.email, subject: subject)
   end
 
+  # A few days before a paid CP++ period ends (payments don't renew by themselves)
+  def cp_plus_renewal_reminder_email
+    @user = params[:user]
+    @subscription = params[:subscription]
+    community_name = Settings::Community.community_name(subforem_id: @subforem_id)
+    @ends_on = I18n.l(@subscription.current_period_end.to_date, format: :long)
+
+    customerio_delivery_options(
+      transactional_message_id: "cp_plus_renewal_reminder",
+      message_data: { "community_name" => community_name, "ends_on" => @ends_on },
+    )
+
+    subject = I18n.t("mailers.notify_mailer.cp_plus_renewal_reminder", community: community_name, date: @ends_on)
+    mail(to: @user.email, subject: subject)
+  end
+
   def base_subscriber_role_email
     @user = params[:user]
     community_name = Settings::Community.community_name(subforem_id: @subforem_id)

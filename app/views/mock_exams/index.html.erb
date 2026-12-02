@@ -1,12 +1,167 @@
-<%= content_for :page_meta do %>
-  <title>Mock Exams — <%= community_name %></title>
-  <meta name="description" content="Practice mock exams for UPSC, SSC, and other competitive exams." />
+<% community = Settings::Community.community_name %>
+<% page_title = t("views.mock_exams.index.meta_title", community: community) %>
+<% content_for :title, page_title %>
+<% content_for :page_meta do %>
+  <meta name="description" content="<%= t("views.mock_exams.index.meta_description") %>">
+  <meta property="og:title" content="<%= page_title %>">
+  <meta property="og:description" content="<%= t("views.mock_exams.index.meta_description") %>">
+  <meta property="og:type" content="website">
+  <link rel="canonical" href="<%= URL.url(mock_exams_path(@filters.slice(:tag))) %>">
+  <% if @filters.except(:tag).any? %>
+    <meta name="robots" content="noindex, follow">
+  <% end %>
 <% end %>
 
-<div class="crayons-layout crayons-layout--limited-xl">
-  <div class="crayons-layout__content">
-    <div id="mock-exam-listing"></div>
+<% filter_keys = %i[tag difficulty fresh] %>
+<% filter_count = @filters.slice(*filter_keys).size %>
+<div class="jobs mock-exams" data-jobs-filters>
+  <div class="jobs__top">
+    <%# The heading is for search engines and screen readers; the site's (and app's) own search covers tests %>
+    <h1 class="screen-reader-only"><%= t("views.mock_exams.index.heading") %></h1>
+    <div class="jobs-tabs-row">
+      <nav class="jobs-tabs" aria-label="<%= t("views.mock_exams.index.heading") %>">
+        <ul class="crayons-navigation crayons-navigation--horizontal">
+          <% MockExamsController::TABS.each do |tab| %>
+            <% next if tab != "all" && @tab_counts[tab].zero? && @tab != tab %>
+            <li>
+              <%= link_to mock_exams_filter_path(@filters, tab: tab, page: nil),
+                          class: "crayons-navigation__item#{' crayons-navigation__item--current' if @tab == tab}",
+                          aria: { current: (@tab == tab ? "page" : nil) } do %>
+                <%= t("views.mock_exams.index.tabs.#{tab}") %>
+                <% unless tab == "for_you" %><span class="jobs-tab__count"><%= @tab_counts[tab] %></span><% end %>
+              <% end %>
+            </li>
+          <% end %>
+        </ul>
+      </nav>
+      <%# Phones: the filters open in a bottom sheet (desktop: the sidebar) %>
+      <button type="button" class="jobs-filter-button crayons-btn crayons-btn--outlined crayons-btn--s<%= ' jobs-filter-button--set' if filter_count.positive? %>"
+              data-jobs-filter-open aria-controls="jobs-filters" aria-expanded="false">
+        <%= crayons_icon_tag("filter", aria_hidden: true) %><%= t("views.mock_exams.index.filters") %>
+        <% if filter_count.positive? %><span class="jobs-filter-button__count"><%= filter_count %></span><% end %>
+      </button>
+    </div>
+    <% if filter_count.positive? %>
+      <div class="jobs-applied">
+        <% @filters.slice(*filter_keys).each do |key, value| %>
+          <% label = case key
+                     when :tag then "##{value}"
+                     when :difficulty then mock_exam_difficulty_label(value)
+                     else t("views.mock_exams.index.fresh")
+                     end %>
+          <%= link_to mock_exams_filter_path(@filters, key => nil, page: nil), class: "jobs-applied__chip",
+                                                                            aria: { label: t("views.mock_exams.index.remove_filter", filter: label) } do %>
+            <%= label %> <%= crayons_icon_tag("x", aria_hidden: true, class: "jobs-applied__x") %>
+          <% end %>
+        <% end %>
+      </div>
+    <% end %>
+
+    <% @running.first(2).each do |attempt| %>
+      <% answered = attempt.mock_exam_responses.where.not(selected_option_key: nil).count %>
+      <%= link_to mock_exam_attempt_path(mock_exam_slug: attempt.mock_exam_template.slug, id: attempt.id), class: "mock-resume crayons-card" do %>
+        <span class="job-logo" aria-hidden="true"><%= mock_exam_logo_text(attempt.mock_exam_template) %></span>
+        <span class="mock-resume__body">
+          <strong><%= t("views.mock_exams.index.resume", title: attempt.mock_exam_template.title) %></strong>
+          <span><%= t("views.mock_exams.index.resume_hint", answered: answered, total: attempt.total_questions) %></span>
+        </span>
+        <span class="job-chip job-chip--closing-soon"><%= t("views.mock_exams.index.left", time: distance_of_time_in_words(Time.current, attempt.expires_at)) %></span>
+      <% end %>
+    <% end %>
+
+    <% if @filter_tag %>
+      <%# The same follow as on the tag page: posts, jobs and tests for #tag in one (followButtons.js) %>
+      <div class="jobs-follow crayons-card crayons-card--secondary">
+        <span><%= t("views.mock_exams.index.follow_hint", tag: @filter_tag.name) %></span>
+        <button class="crayons-btn crayons-btn--outlined follow-action-button" data-info="<%= DataInfo.to_json(object: @filter_tag) %>">
+          <%= t("views.mock_exams.index.follow", tag: @filter_tag.name) %>
+        </button>
+      </div>
+    <% elsif @tab == "for_you" %>
+      <p class="jobs__lead"><%= t("views.mock_exams.index.for_you_hint") %></p>
+    <% end %>
   </div>
+
+  <div class="jobs-sheet-backdrop" data-jobs-filter-close hidden></div>
+  <aside class="jobs__filters" id="jobs-filters" aria-label="<%= t("views.mock_exams.index.filters") %>">
+    <%= form_with url: mock_exams_path, method: :get, local: true, class: "jobs-filter-form crayons-card", data: { jobs_filter_form: true } do %>
+      <%= hidden_field_tag :tab, @tab, id: nil %>
+      <div class="jobs-filter-form__head">
+        <h2 class="jobs-filter-form__title"><%= t("views.mock_exams.index.filters") %></h2>
+        <button type="button" class="crayons-btn crayons-btn--ghost crayons-btn--icon jobs-filter-form__close" data-jobs-filter-close
+                aria-label="<%= t("views.mock_exams.index.close") %>"><%= crayons_icon_tag("x", aria_hidden: true) %></button>
+      </div>
+      <label class="jobs-filter">
+        <span class="jobs-filter__label"><%= t("views.mock_exams.index.exam") %></span>
+        <%= select_tag :tag, options_for_select(@filter_tags.map { |tag| ["##{tag.name}", tag.name] }, @filters[:tag]),
+                       include_blank: t("views.mock_exams.index.any_exam"), id: nil,
+                       class: "crayons-select#{' jobs-filter--set' if @filters[:tag]}" %>
+      </label>
+      <label class="jobs-filter">
+        <span class="jobs-filter__label"><%= t("views.mock_exams.index.difficulty") %></span>
+        <%= select_tag :difficulty,
+                       options_for_select(MockExamTemplate.difficulty_levels.keys.map { |level| [mock_exam_difficulty_label(level), level] }, @filters[:difficulty]),
+                       include_blank: t("views.mock_exams.index.any_difficulty"), id: nil,
+                       class: "crayons-select#{' jobs-filter--set' if @filters[:difficulty]}" %>
+      </label>
+      <% if user_signed_in? %>
+        <label class="jobs-check<%= ' jobs-filter--set' if @filters[:fresh] %>">
+          <%= check_box_tag :fresh, "1", @filters[:fresh].present?, id: nil, class: "crayons-checkbox" %>
+          <%= t("views.mock_exams.index.fresh") %>
+        </label>
+      <% end %>
+      <div class="jobs-filter-form__actions">
+        <button type="submit" class="crayons-btn" data-jobs-filter-submit><%= t("views.mock_exams.index.apply") %></button>
+        <% if filter_count.positive? %>
+          <%= link_to t("views.mock_exams.index.clear"), mock_exams_filter_path({}, tab: @tab), class: "crayons-link" %>
+        <% end %>
+      </div>
+    <% end %>
+  </aside>
+
+  <main class="jobs__main" id="main-content">
+    <h2 class="jobs-section-title">
+      <%= t("views.mock_exams.index.tabs.#{@tab}") %>
+      <span class="jobs-section-title__count"><%= t("views.mock_exams.index.count", count: @templates.total_count) %></span>
+    </h2>
+    <% if @templates.any? %>
+      <div class="jobs-list">
+        <% running_by_template = @running.index_by(&:mock_exam_template_id) %>
+        <% @templates.each do |template| %>
+          <%= render "mock_exams/test_card", template: template, best: @bests[template.id],
+                                             running: running_by_template[template.id],
+                                             job: template.tag && @jobs_by_tag[template.tag.name],
+                                             sets_count: @published_counts[template.id].to_i %>
+        <% end %>
+      </div>
+      <div class="jobs-pagination"><%= paginate @templates %></div>
+    <% else %>
+      <div class="jobs-empty crayons-card">
+        <p><%= @tab == "for_you" ? t("views.mock_exams.index.empty_for_you") : t("views.mock_exams.index.empty") %></p>
+        <%= link_to t("views.mock_exams.index.see_all"), mock_exams_path(tab: "all"), class: "crayons-btn crayons-btn--secondary" %>
+      </div>
+    <% end %>
+  </main>
+
+  <aside class="jobs__aside">
+    <% if user_signed_in? %>
+      <section class="jobs-widget crayons-card">
+        <h2 class="jobs-widget__title"><%= t("views.mock_exams.index.progress_title") %></h2>
+        <p class="fs-s color-base-70"><%= t("views.mock_exams.index.progress_text") %></p>
+        <% unless @attempts_left.nil? %>
+          <p class="fs-s"><%= t("views.mock_exams.free_left", count: @attempts_left) %> ·
+            <%= link_to t("views.mock_exams.unlimited_cta"), new_subscription_path %></p>
+        <% end %>
+        <%= link_to t("views.mock_exams.index.progress_link"), dashboard_mock_exams_path, class: "crayons-btn crayons-btn--secondary w-100" %>
+      </section>
+    <% else %>
+      <section class="jobs-widget crayons-card">
+        <h2 class="jobs-widget__title"><%= t("views.mock_exams.index.sign_in_title") %></h2>
+        <p class="fs-s color-base-70"><%= t("views.mock_exams.index.sign_in_text") %></p>
+        <%= link_to t("views.mock_exams.index.sign_in"), new_user_session_path, class: "crayons-btn w-100" %>
+      </section>
+    <% end %>
+  </aside>
 </div>
 
-<%= javascript_include_tag "mockExams", defer: true %>
+<%= render "shared/filter_sheet_script" %>

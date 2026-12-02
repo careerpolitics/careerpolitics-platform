@@ -151,7 +151,9 @@ function checkUserLoggedIn() {
 function trackCustomImpressions() {
   setTimeout(()=> {
     const tokenMeta = document.querySelector("meta[name='csrf-token']")
-    const isBot = isBotUserAgent(navigator.userAgent);
+    // The Android app saving Reading List articles for offline reading in the background: not a visit
+    const isAppPrefetch = /CareerPoliticsPrefetch/.test(navigator.userAgent);
+    const isBot = isBotUserAgent(navigator.userAgent) || isAppPrefetch;
     // eslint-disable-next-line no-unused-vars
     const windowBigEnough =  window.innerWidth > 1023
 

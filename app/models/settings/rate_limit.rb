@@ -11,6 +11,8 @@ module Settings
             type: :integer, default: 3600,
             validates: { numericality: { only_integer: true, greater_than: 0 } }
     setting :ai_image_generation, type: :integer, default: 5
+    # Job suggestions from the public form, per hour (they go to the admin review queue)
+    setting :job_post_suggestion, type: :integer, default: 5
     # API image endpoints are limited to N requests per configurable window
     # (fixed window starting at the first request). Setting a limit to 0
     # disables that endpoint entirely.

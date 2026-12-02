@@ -1,0 +1,186 @@
+// Mock test results: the score, the sections, the comparisons and the leaderboard (ExamResults.jsx and its components)
+
+.mock-results__action {
+  min-height: 36px;
+}
+
+.mock-results__ring {
+  position: relative;
+  flex-shrink: 0;
+  width: 140px;
+  height: 140px;
+}
+
+.mock-results__ring-progress {
+  transition: stroke-dasharray 0.8s ease;
+}
+
+.mock-results__ring-label {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.mock-results__ring-value {
+  font-size: var(--fs-2xl);
+  font-weight: var(--fw-bold);
+  line-height: 1;
+}
+
+.mock-results__stats {
+  flex: 1 1 300px;
+  grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
+}
+
+.mock-results__stat {
+  background: var(--card-secondary-bg);
+
+  &--success { color: var(--accent-success); }
+  &--danger { color: var(--accent-danger); }
+  &--brand { color: var(--accent-brand); }
+  &--warning { color: var(--accent-warning-darker); }
+}
+
+.mock-results__stat-label {
+  opacity: 0.7;
+}
+
+.mock-results__correct { color: var(--accent-success); }
+.mock-results__wrong { color: var(--accent-danger); }
+
+.mock-results__bar {
+  display: flex;
+  width: 100%;
+  height: var(--su-2);
+  overflow: hidden;
+  background: var(--card-secondary-bg);
+  border-radius: var(--su-1);
+}
+
+.mock-results__bar-fill {
+  height: 100%;
+  transition: width 0.5s ease;
+
+  &--correct { background: var(--accent-success); }
+  &--wrong { background: var(--accent-danger); }
+}
+
+// Comparisons with everyone who took the test
+.mock-compare__headline {
+  color: var(--accent-brand);
+}
+
+.mock-compare__percentile {
+  position: relative;
+  width: 100%;
+  height: var(--su-6);
+  overflow: hidden;
+  background: var(--card-secondary-bg);
+  border-radius: var(--su-3);
+}
+
+.mock-compare__percentile-fill {
+  height: 100%;
+  border-radius: var(--su-3);
+  transition: width 1s ease-out;
+
+  &--success { background: var(--accent-success); }
+  &--brand { background: var(--accent-brand); }
+  &--warning { background: var(--accent-warning); }
+  &--danger { background: var(--accent-danger); }
+}
+
+.mock-compare__percentile-marker {
+  position: absolute;
+  top: calc(-1 * var(--su-1));
+  width: var(--su-2);
+  height: var(--su-7);
+  background: var(--body-color);
+  border-radius: var(--su-1);
+  transform: translateX(-50%);
+}
+
+.mock-compare__histogram {
+  max-height: 180px;
+}
+
+.mock-compare__delta--above { color: var(--accent-success); }
+.mock-compare__delta--below { color: var(--accent-danger); }
+
+.mock-compare__bar-label,
+.mock-compare__bar-value {
+  flex-shrink: 0;
+  width: 36px;
+}
+
+.mock-compare__bar-value {
+  text-align: right;
+}
+
+.mock-compare__track {
+  flex: 1;
+  height: 14px;
+  overflow: hidden;
+  background: var(--card-secondary-bg);
+  border-radius: 7px;
+}
+
+.mock-compare__track-fill {
+  height: 100%;
+  border-radius: 7px;
+
+  &--above { background: var(--accent-success); }
+  &--below { background: var(--accent-danger); }
+  &--avg { background: var(--card-border); }
+}
+
+.mock-compare__difficulty {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.mock-compare__ring {
+  display: block;
+  margin: 0 auto;
+}
+
+.mock-compare__time {
+  grid-template-columns: 1fr 1fr;
+}
+
+.mock-compare__time-tile {
+  background: var(--card-secondary-bg);
+}
+
+.mock-compare__verdict--faster { color: var(--accent-success); }
+.mock-compare__verdict--slower { color: var(--accent-warning-darker); }
+
+// Leaderboard
+.mock-leaderboard__set {
+  min-width: 100px;
+}
+
+.mock-leaderboard__table {
+  width: 100%;
+}
+
+.mock-leaderboard__rank-col {
+  width: 50px;
+}
+
+.mock-leaderboard__row--you {
+  font-weight: var(--fw-bold);
+  background: rgba(var(--accent-brand-rgb), 0.1);
+}
+
+.mock-leaderboard__avatar {
+  width: var(--su-6);
+  height: var(--su-6);
+  border-radius: 50%;
+}
+
+.mock-leaderboard__top {
+  color: var(--accent-brand);
+}

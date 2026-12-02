@@ -1,0 +1,35 @@
+<%# locals: template, best (attempt or nil), running (attempt or nil), job (JobPost or nil), sets_count %>
+<article class="job-card crayons-card mock-card">
+  <span class="job-logo" aria-hidden="true"><%= mock_exam_logo_text(template) %></span>
+  <div class="job-card__body">
+    <h3 class="job-card__title">
+      <%# The whole card is clickable through this link (see .job-card__title a::after) %>
+      <%= link_to template.title, mock_exam_path(template.slug) %>
+    </h3>
+    <p class="job-card__meta">
+      <%= safe_join([t("views.mock_exams.questions", count: template.total_questions), mock_exam_duration(template),
+                     mock_exam_marking(template), mock_exam_difficulty_label(template.difficulty_level)],
+                    tag.span("·", class: "job-card__dot", aria: { hidden: true })) %>
+    </p>
+    <div class="job-card__chips">
+      <% if running %>
+        <span class="job-chip job-chip--closing-soon">
+          <%= t("views.mock_exams.index.in_progress") %> · <%= t("views.mock_exams.index.left", time: distance_of_time_in_words(Time.current, running.expires_at)) %>
+        </span>
+      <% elsif best %>
+        <span class="job-chip job-chip--open"><%= t("views.mock_exams.index.best", score: number_with_precision(best.total_score, precision: 2, strip_insignificant_zeros: true), max: number_with_precision(best.max_possible_score, precision: 2, strip_insignificant_zeros: true)) %></span>
+      <% end %>
+      <% if template.tag %><span class="crayons-tag crayons-tag--monochrome"><span class="crayons-tag__prefix">#</span><%= template.tag.name %></span><% end %>
+      <span class="job-chip">
+        <%= t("views.mock_exams.index.sets", count: sets_count) %><% if (taken = template.mock_exam_template_stat&.total_attempts).to_i.positive? %> · <%= t("views.mock_exams.index.taken", count: taken) %><% end %>
+      </span>
+    </div>
+    <% if job %>
+      <%# Jobs and tests for the same exam link to each other %>
+      <%= link_to job_post_path(job), class: "mock-card__job" do %>
+        <%= crayons_icon_tag("external-link", aria_hidden: true) %>
+        <span><%= job.title %><% if job.online_form? && job.deadline_at %> · <%= t("views.job_posts.index.last_date") %> <%= l(job.deadline_at.to_date, format: :short) %><% end %></span>
+      <% end %>
+    <% end %>
+  </div>
+</article>

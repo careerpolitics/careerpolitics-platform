@@ -59,6 +59,31 @@ RSpec.describe PushNotifications::Send, type: :service do
     end
   end
 
+  context "with an Android device" do
+    let(:android_app) { create(:consumer_app, platform: Device::ANDROID) }
+
+    before { create(:device, user: user, consumer_app: android_app, platform: Device::ANDROID) }
+
+    it "sends replies and mentions as high priority, kept for 3 days" do
+      notification = mock_rpush(android_app)[:rpush_notification]
+
+      described_class.call(**params, payload: { priority: "high" })
+
+      expect(notification.priority).to eq(Rpush::Client::ActiveModel::Fcm::Notification::FCM_PRIORITY_HIGH)
+      expect(notification.expiry).to eq(3.days.to_i)
+    end
+
+    it "sends reactions as normal priority for a day, collapsed per post" do
+      notification = mock_rpush(android_app)[:rpush_notification]
+
+      described_class.call(**params, payload: { priority: "default", collapse_key: "reactions_article_1" })
+
+      expect(notification.priority).to eq(Rpush::Client::ActiveModel::Fcm::Notification::FCM_PRIORITY_NORMAL)
+      expect(notification.expiry).to eq(1.day.to_i)
+      expect(notification.collapse_key).to eq("reactions_article_1")
+    end
+  end
+
   context "with devices for multiple users" do
     let(:consumer_app_ios) { create(:consumer_app, platform: Device::IOS) }
     let(:consumer_app_android) { create(:consumer_app, platform: Device::ANDROID) }

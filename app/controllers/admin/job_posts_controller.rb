@@ -2,57 +2,106 @@ module Admin
   class JobPostsController < Admin::ApplicationController
     layout "admin"
 
-    before_action :find_job_post, only: %i[show edit update destroy approve]
-    JOB_POST_ALLOWED_PARAMS = %i[
-      title
-      description
-      post_type
-      link
-      color
-      category
-      organization_name
-      location
-      deadline_at
-      employment_type
-      salary_range
-      qualification
-      vacancies
-      source_name
-      source_url
-      important_dates
-      published
-      approved
-      position
-      featured
+    PER_PAGE = 50
+    BULK_ACTIONS = %w[publish expire archive feature unfeature delete].freeze
+
+    before_action :find_job_post, only: %i[show edit update destroy approve duplicate]
+
+    JOB_POST_ALLOWED_PARAMS = [
+      :title, :description, :post_type, :link, :color, :category, :state, :organization_name, :department,
+      :location, :deadline_at, :exam_date, :starts_at, :expires_at, :employment_type, :salary_range,
+      :salary_min, :salary_max, :age_min, :age_max, :application_fee, :qualification, :vacancies, :apply_url,
+      :notification_url, :notification_mirror, :remove_notification_mirror, :official_website, :source_name,
+      :source_url, :status, :position, :featured,
+      { qualification_levels: [], key_dates: %i[label date] }
     ].freeze
 
+    # Tabs by status, search, filters by type / category / "last date within 7 days"
     def index
-      @job_posts = JobPost.includes(:user)
-        .order(created_at: :desc)
-        .page(params[:page]).per(50)
-
-      return if params[:search].blank?
-
-      @job_posts = @job_posts.where("job_posts.title ILIKE :search", search: "%#{params[:search]}%")
+      @status_counts = JobPost.group(:status).count
+      @job_posts = JobPost.includes(:user).order(created_at: :desc)
+      @job_posts = @job_posts.where(status: params[:status]) if JobPost::STATUSES.include?(params[:status])
+      @job_posts = @job_posts.where(post_type: params[:post_type]) if JobPost::POST_TYPES.value?(params[:post_type])
+      @job_posts = @job_posts.where(category: params[:category]) if params[:category].present?
+      if params[:expiring].present?
+        @job_posts = @job_posts.where(deadline_at: Time.current.beginning_of_day..JobPost::CLOSING_SOON_DAYS.days.from_now)
+      end
+      if params[:search].present?
+        @job_posts = @job_posts.where("job_posts.title ILIKE :search OR job_posts.organization_name ILIKE :search",
+                                      search: "%#{JobPost.sanitize_sql_like(params[:search])}%")
+      end
+      @job_posts = @job_posts.page(params[:page]).per(PER_PAGE)
     end
 
     def show
+      redirect_to edit_admin_job_post_path(@job_post)
     end
 
-    def edit
+    def new
+      @job_post = JobPost.new(status: "draft", key_dates: [{ "label" => "Last date to apply", "date" => "" }])
     end
 
-    def update
-      if @job_post.update(job_post_params)
-        redirect_to admin_job_posts_path, notice: I18n.t("admin.job_posts_controller.updated")
+    def create
+      @job_post = JobPost.new(job_post_attributes.merge(user: current_user))
+      @job_post.status = submitted_status || @job_post.status || "draft"
+
+      if @job_post.save
+        redirect_to edit_admin_job_post_path(@job_post), notice: "Job post saved (#{@job_post.status})."
       else
-        render :edit
+        render :new, status: :unprocessable_entity
       end
     end
 
+    def edit; end
+
+    def update
+      @job_post.assign_attributes(job_post_attributes)
+      @job_post.status = submitted_status if submitted_status
+
+      if @job_post.save
+        redirect_to edit_admin_job_post_path(@job_post), notice: I18n.t("admin.job_posts_controller.updated")
+      else
+        render :edit, status: :unprocessable_entity
+      end
+    end
+
+    # Pending suggestion → published
     def approve
-      @job_post.update(approved: true, published: true) unless @job_post.approved?
-      redirect_to admin_job_posts_path, notice: "Job post approved and published."
+      @job_post.update(status: "published")
+      redirect_back fallback_location: admin_job_posts_path, notice: "Job post published."
+    end
+
+    # A new draft with the same details (next year's notice, another state's version)
+    def duplicate
+      copy = @job_post.dup
+      copy.assign_attributes(slug: nil, status: "draft", title: "#{@job_post.title} (copy)", published_at: nil,
+                             featured: false, user: current_user, source_fingerprint: nil)
+      if copy.save
+        redirect_to edit_admin_job_post_path(copy), notice: "Copied as a draft."
+      else
+        redirect_back fallback_location: admin_job_posts_path, alert: copy.errors_as_sentence
+      end
+    end
+
+    def bulk
+      ids = Array(params[:ids]).map(&:to_i)
+      action = params[:bulk_action].to_s
+      if ids.empty? || BULK_ACTIONS.exclude?(action)
+        redirect_back fallback_location: admin_job_posts_path, alert: "Select posts and an action."
+        return
+      end
+
+      posts = JobPost.where(id: ids)
+      count = posts.count
+      case action
+      when "publish" then posts.find_each { |post| post.update(status: "published") }
+      when "expire" then posts.find_each { |post| post.update(status: "expired") }
+      when "archive" then posts.find_each { |post| post.update(status: "archived") }
+      when "feature" then posts.update_all(featured: true, updated_at: Time.current)
+      when "unfeature" then posts.update_all(featured: false, updated_at: Time.current)
+      when "delete" then posts.destroy_all
+      end
+      redirect_back fallback_location: admin_job_posts_path, notice: "#{action.humanize}: #{count} posts."
     end
 
     def destroy
@@ -69,9 +118,16 @@ module Admin
       @job_post = JobPost.find(params[:id])
     end
 
-    def job_post_params
-      params.require(:job_post).permit(JOB_POST_ALLOWED_PARAMS)
+    # "Save draft" / "Schedule" / "Publish" buttons
+    def submitted_status
+      value = params[:commit_status].to_s
+      value if %w[draft scheduled published].include?(value)
+    end
+
+    def job_post_attributes
+      attributes = params.require(:job_post).permit(JOB_POST_ALLOWED_PARAMS).to_h
+      attributes["key_dates"] = Array(attributes["key_dates"]).map(&:to_h) if attributes.key?("key_dates")
+      attributes
     end
   end
 end
-

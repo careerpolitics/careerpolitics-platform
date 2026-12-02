@@ -12,7 +12,7 @@ module MockExams
       compute_ranking
       @attempt.save!
 
-      MockExams::RefreshTemplateStatsWorker.perform_async(@template.id)
+      # The test's stats are refreshed every few minutes (MockExams::RefreshStaleStatsWorker), not on every submit
       @attempt
     end
 
@@ -27,7 +27,9 @@ module MockExams
 
       correct = responses.where(is_correct: true).count
       incorrect = responses.where(is_correct: false).where.not(selected_option_key: nil).count
-      unanswered = @template.total_questions - correct - incorrect
+      # The attempt's own questions (a set can differ from the test's nominal size)
+      question_count = responses.count
+      unanswered = question_count - correct - incorrect
 
       score = (correct * @template.marks_per_correct) - (incorrect * @template.negative_marks_per_wrong)
 
@@ -35,12 +37,10 @@ module MockExams
       @attempt.incorrect_count = incorrect
       @attempt.unanswered_count = unanswered
       @attempt.total_score = [score, 0].max
-      @attempt.max_possible_score = @template.max_possible_score
-      @attempt.accuracy_percent = (if @template.total_questions.positive?
-                                     (correct.to_f / @template.total_questions * 100).round(1)
-                                   else
-                                     0
-                                   end)
+      @attempt.max_possible_score = question_count * @template.marks_per_correct
+      # Of the questions answered (skipping isn't a mistake; the score already counts it)
+      attempted = correct + incorrect
+      @attempt.accuracy_percent = attempted.positive? ? (correct.to_f / attempted * 100).round(1) : 0
 
       time_values = @attempt.time_per_question.values.map(&:to_f)
       @attempt.avg_time_per_question = time_values.any? ? (time_values.sum / time_values.size).round(1) : 0
@@ -69,18 +69,20 @@ module MockExams
       @attempt.section_scores = section_scores
     end
 
+    # Against everyone's first attempt of a set (a retake already knows the answers). A retake still gets its
+    # place among them, for information.
     def compute_ranking
-      submitted = @template.mock_exam_attempts.submitted_or_timed_out
-      total = submitted.count
+      others = @template.mock_exam_attempts.submitted_or_timed_out.ranked.where.not(id: @attempt.id)
+      total = others.count
 
-      if total > 1
-        below = submitted.where("total_score < ?", @attempt.total_score).count
-        @attempt.percentile = ((below.to_f / (total - 1)) * 100).round(1)
+      if total.positive?
+        below = others.where("total_score < ?", @attempt.total_score).count
+        @attempt.percentile = ((below.to_f / total) * 100).round(1)
       else
         @attempt.percentile = 100.0
       end
 
-      @attempt.rank = rank_for(submitted)
+      @attempt.rank = rank_for(others)
     end
 
     # Rank = 1 + number of attempts that beat this one.
@@ -96,7 +98,6 @@ module MockExams
       if this_time
         ahead = ahead.or(
           submitted.where(total_score: @attempt.total_score)
-            .where.not(id: @attempt.id)
             .where(
               "EXTRACT(EPOCH FROM (submitted_at - started_at)) < ?",
               this_time,

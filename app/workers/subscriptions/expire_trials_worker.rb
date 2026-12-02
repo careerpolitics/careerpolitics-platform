@@ -33,16 +33,9 @@ module Subscriptions
       user = sub.user
 
       sub.update!(status: :expired, cancelled_at: Time.current)
+      Subscriptions::RevokeAccess.call(user, except: sub)
 
-      # Only revoke role if user has no other active/paying subscriptions
-      return if user.cp_subscriptions.current.where.not(id: sub.id).exists?
-
-      user.remove_role("base_subscriber")
-      user.update(current_subscriber_status: :not_subscribed)
-      user.touch
-      user.profile&.touch
-
-      Rails.logger.info "Trial expired for user #{user.id}, subscription #{sub.id}"
+      Rails.logger.info "Trial expired for user #{user&.id}, subscription #{sub.id}"
     end
   end
 end

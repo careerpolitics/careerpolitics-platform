@@ -1,6 +1,4 @@
 import { h, render } from 'preact';
-import { MockExamListing } from '../mockExams/MockExamListing';
-import { MockExamDetail } from '../mockExams/MockExamDetail';
 import { MockExamInterface } from '../mockExams/MockExamInterface';
 import { ExamResults } from '../mockExams/ExamResults';
 import { UserMockExamDashboard } from '../mockExams/UserMockExamDashboard';
@@ -17,8 +15,6 @@ function mountComponent(id, Component) {
 }
 
 function init() {
-  mountComponent('mock-exam-listing', MockExamListing);
-  mountComponent('mock-exam-detail', MockExamDetail);
   mountComponent('mock-exam-interface', MockExamInterface);
   mountComponent('mock-exam-results', ExamResults);
   mountComponent('mock-exam-dashboard', UserMockExamDashboard);

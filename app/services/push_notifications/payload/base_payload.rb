@@ -22,7 +22,13 @@ module PushNotifications
         @config ||= PushNotifications::NotificationTypes.config(notification_type)
       end
 
-      def base_payload(title:, body:, target:, actor: nil, action_context: {})
+      # group_key: notifications with the same key are shown together by the app (one conversation per post,
+      #   one updating notification per reacted post); by default the post the target belongs to.
+      # silent: the app updates the notification without sound or vibration (more reactions on the same post).
+      # collapse_key: FCM keeps only the latest message with this key while the device is offline.
+      # image_url: a picture shown in the expanded notification (a post's cover image)
+      def base_payload(title:, body:, target:, actor: nil, action_context: {}, group_key: nil, silent: false,
+                       collapse_key: nil, image_url: nil)
         payload = {
           notification_type: notification_type.to_s,
           category: config[:category].to_s,
@@ -40,9 +46,14 @@ module PushNotifications
         payload[:target] = target.to_json if target.present?
         payload[:action_context] = action_context.to_json if action_context.present?
 
-        if config[:groupable] && target.present?
-          payload[:group_key] = generate_group_key(target).to_s
+        if group_key.present?
+          payload[:group_key] = group_key.to_s
+        elsif config[:groupable] && target.present?
+          payload[:group_key] = default_group_key(target, action_context).to_s
         end
+        payload[:silent] = "true" if silent
+        payload[:image_url] = image_url.to_s if image_url.present?
+        payload[:collapse_key] = collapse_key.to_s if collapse_key.present?
 
         if config[:actions].present?
           payload[:actions] = build_actions.to_json
@@ -59,7 +70,8 @@ module PushNotifications
           id: user.id,
           username: user.username,
           name: user.name,
-          avatar_url: user.profile_image_90
+          # The app shows it at up to 192 px (notification icon, conversation avatar)
+          avatar_url: user.profile_image_url_for(length: 192)
         }
       end
 
@@ -74,6 +86,12 @@ module PushNotifications
 
       def truncate_body(body, length: 200)
         strip_tags(body.to_s).strip.truncate(length)
+      end
+
+      # Comments and mentions in the same post form one conversation in the app
+      def default_group_key(target, action_context)
+        article_id = action_context.is_a?(Hash) && action_context[:article_id]
+        article_id.present? ? "article_#{article_id}" : generate_group_key(target)
       end
 
       def generate_group_key(target)

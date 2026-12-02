@@ -1,6 +1,7 @@
 class CpPayment < ApplicationRecord
   belongs_to :cp_subscription
-  belongs_to :user
+  # Kept when the user is deleted (invoice history): the user id is cleared
+  belongs_to :user, optional: true
 
   enum :status, { captured: 0, refunded: 1, failed: 2 }
 

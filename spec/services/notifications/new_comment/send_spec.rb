@@ -111,4 +111,22 @@ RSpec.describe Notifications::NewComment::Send, type: :service do
       user_ids: [author_comment.user_id],
     )
   end
+
+  it "words the push for each recipient and groups it by post" do
+    user.notification_setting.update(mobile_comment_notifications: true)
+    user2.notification_setting.update(mobile_comment_notifications: true)
+    allow(PushNotifications::Send).to receive(:call)
+
+    described_class.call(child_comment)
+
+    # user2 wrote the comment that was replied to; user wrote the post
+    expect(PushNotifications::Send).to have_received(:call).with(hash_including(
+      user_ids: [user2.id],
+      payload: hash_including(notification_type: "comment_reply", group_key: "article_#{article.id}"),
+    ))
+    expect(PushNotifications::Send).to have_received(:call).with(hash_including(
+      user_ids: [user.id],
+      payload: hash_including(notification_type: "comment_article", group_key: "article_#{article.id}"),
+    ))
+  end
 end

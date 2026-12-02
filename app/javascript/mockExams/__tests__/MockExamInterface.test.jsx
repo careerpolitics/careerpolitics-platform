@@ -1,6 +1,7 @@
 import { h } from 'preact';
 import { render, waitFor, fireEvent, within } from '@testing-library/preact';
 import { MockExamInterface } from '../MockExamInterface';
+import { setMockExamTranslations } from './utilities/translations';
 import '@testing-library/jest-dom';
 
 // The http utility is the only network dependency; stub it so the component
@@ -45,6 +46,17 @@ const openSubmitModal = (getByText) => {
 describe('<MockExamInterface />', () => {
   let requestFullscreenMock;
 
+  beforeAll(() => {
+    setMockExamTranslations({
+      exam: {
+        submit: 'Submit',
+        waiting: { one: '%{count} answer waiting', other: '%{count} answers waiting' },
+        sync: { saved: 'Saved', not_saved: 'Not saved yet · %{waiting}' },
+        submit_dialog: { title: 'Submit exam?', cancel: 'Cancel' },
+      },
+    });
+  });
+
   beforeEach(() => {
     // jsdom does not implement matchMedia; default to desktop viewport.
     window.matchMedia = jest.fn().mockImplementation(() => ({
@@ -53,7 +65,7 @@ describe('<MockExamInterface />', () => {
       removeEventListener: jest.fn(),
     }));
 
-    request.mockResolvedValue({ json: async () => examPayload });
+    request.mockResolvedValue({ ok: true, status: 200, json: async () => examPayload });
 
     // Simulate Fullscreen API support.
     requestFullscreenMock = jest.fn().mockResolvedValue(undefined);
@@ -125,9 +137,11 @@ describe('<MockExamInterface />', () => {
 
   it('submits the attempt when the user confirms', async () => {
     delete window.location;
-    window.location = { href: '' };
-    request.mockResolvedValueOnce({ json: async () => examPayload });
+    window.location = { href: '', replace: jest.fn() };
+    request.mockResolvedValueOnce({ ok: true, status: 200, json: async () => examPayload });
     request.mockResolvedValue({
+      ok: true,
+      status: 200,
       json: async () => ({ redirect_to: '/results/42' }),
     });
 
@@ -147,5 +161,16 @@ describe('<MockExamInterface />', () => {
         expect.objectContaining({ method: 'PATCH' }),
       ),
     );
+  });
+
+  it('keeps an answer when the server fails and sends it again', async () => {
+    request.mockResolvedValueOnce({ ok: true, status: 200, json: async () => examPayload });
+    request.mockResolvedValue({ ok: false, status: 500, json: async () => ({}) });
+
+    const { getByText } = render(<MockExamInterface slug="sample" attemptId={42} />);
+    await waitFor(() => getByText('Sample Exam'));
+
+    await waitFor(() => expect(getByText(/Not saved yet · 1 answer waiting/)).toBeInTheDocument());
+    expect(JSON.parse(localStorage.getItem('mock_exam_pending_42'))).toHaveProperty('1');
   });
 });

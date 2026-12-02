@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_11_25_200000) do
+ActiveRecord::Schema[8.0].define(version: 2026_12_01_130500) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "ltree"
@@ -648,7 +648,7 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_25_200000) do
     t.string "razorpay_payment_id"
     t.integer "status", default: 0, null: false
     t.datetime "updated_at", null: false
-    t.bigint "user_id", null: false
+    t.bigint "user_id"
     t.index ["cp_subscription_id"], name: "index_cp_payments_on_cp_subscription_id"
     t.index ["razorpay_payment_id"], name: "index_cp_payments_on_razorpay_payment_id", unique: true, where: "(razorpay_payment_id IS NOT NULL)"
     t.index ["status"], name: "index_cp_payments_on_status"
@@ -668,10 +668,11 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_25_200000) do
     t.string "razorpay_order_id"
     t.string "razorpay_plan_id"
     t.string "razorpay_subscription_id"
+    t.datetime "renewal_reminder_sent_at"
     t.integer "status", default: 0, null: false
     t.datetime "trial_ends_at"
     t.datetime "updated_at", null: false
-    t.bigint "user_id", null: false
+    t.bigint "user_id"
     t.index ["razorpay_order_id"], name: "index_cp_subscriptions_on_razorpay_order_id", unique: true, where: "(razorpay_order_id IS NOT NULL)"
     t.index ["razorpay_subscription_id"], name: "index_cp_subscriptions_on_razorpay_subscription_id", unique: true, where: "(razorpay_subscription_id IS NOT NULL)"
     t.index ["status"], name: "index_cp_subscriptions_on_status"
@@ -1204,44 +1205,81 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_25_200000) do
     t.index ["provider", "user_id"], name: "index_identities_on_provider_and_user_id", unique: true
   end
 
+  create_table "job_post_updates", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.date "event_date"
+    t.bigint "job_post_id", null: false
+    t.string "kind", null: false
+    t.text "notes"
+    t.string "pdf_mirror"
+    t.integer "position", default: 0, null: false
+    t.string "title"
+    t.datetime "updated_at", null: false
+    t.string "url"
+    t.index ["job_post_id", "event_date", "position"], name: "index_job_post_updates_timeline"
+  end
+
   create_table "job_posts", force: :cascade do |t|
+    t.integer "age_max"
+    t.integer "age_min"
+    t.string "application_fee"
+    t.string "apply_url"
     t.boolean "approved", default: false, null: false
     t.string "category"
     t.string "color"
     t.datetime "created_at", null: false
     t.datetime "deadline_at"
+    t.string "department"
     t.text "description"
     t.string "employment_type"
+    t.date "exam_date"
+    t.datetime "expires_at"
     t.boolean "featured", default: false, null: false
     t.text "important_dates"
+    t.jsonb "key_dates", default: [], null: false
     t.string "link"
     t.string "location"
+    t.string "notification_mirror"
+    t.string "notification_url"
+    t.string "official_website"
     t.string "organization_name"
     t.integer "position", default: 0, null: false
     t.string "post_type"
     t.boolean "published", default: false
     t.datetime "published_at"
     t.text "qualification"
+    t.string "qualification_levels", default: [], null: false, array: true
+    t.integer "salary_max"
+    t.integer "salary_min"
     t.string "salary_range"
     t.string "slug"
+    t.string "source_fingerprint"
     t.string "source_name"
     t.string "source_url"
+    t.datetime "starts_at"
+    t.string "state"
+    t.string "status", default: "pending", null: false
     t.string "title", null: false
     t.datetime "updated_at", null: false
-    t.bigint "user_id", null: false
+    t.bigint "user_id"
     t.integer "vacancies"
     t.index ["approved"], name: "index_job_posts_on_approved"
     t.index ["category"], name: "index_job_posts_on_category"
     t.index ["deadline_at"], name: "index_job_posts_on_deadline_at"
     t.index ["employment_type"], name: "index_job_posts_on_employment_type"
-    t.index ["featured", "published", "approved", "position", "published_at", "created_at"], name: "index_job_posts_on_featured_query", where: "((published = true) AND (approved = true) AND (featured = true))"
+    t.index ["expires_at"], name: "index_job_posts_on_expires_at"
     t.index ["featured"], name: "index_job_posts_on_featured"
+    t.index ["featured", "published", "approved", "position", "published_at", "created_at"], name: "index_job_posts_on_featured_query", where: "((published = true) AND (approved = true) AND (featured = true))"
     t.index ["position"], name: "index_job_posts_on_position"
     t.index ["post_type"], name: "index_job_posts_on_post_type"
-    t.index ["published", "approved", "post_type", "position", "published_at", "created_at"], name: "index_job_posts_on_available_query", where: "((published = true) AND (approved = true))"
     t.index ["published"], name: "index_job_posts_on_published"
+    t.index ["published", "approved", "post_type", "position", "published_at", "created_at"], name: "index_job_posts_on_available_query", where: "((published = true) AND (approved = true))"
     t.index ["published_at"], name: "index_job_posts_on_published_at"
+    t.index ["qualification_levels"], name: "index_job_posts_on_qualification_levels", using: :gin
     t.index ["slug"], name: "index_job_posts_on_slug", unique: true
+    t.index ["source_fingerprint"], name: "index_job_posts_on_source_fingerprint", unique: true, where: "(source_fingerprint IS NOT NULL)"
+    t.index ["state"], name: "index_job_posts_on_state"
+    t.index ["status", "post_type", "position", "published_at"], name: "index_job_posts_on_status_listing"
     t.index ["user_id"], name: "index_job_posts_on_user_id"
   end
 
@@ -1328,6 +1366,9 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_25_200000) do
     t.decimal "percentile", precision: 5, scale: 2
     t.integer "pool_set"
     t.integer "rank"
+    t.boolean "ranked", default: false, null: false
+    t.datetime "section_ends_at"
+    t.integer "section_index", default: 0, null: false
     t.jsonb "section_scores", default: {}
     t.datetime "started_at", null: false
     t.integer "status", default: 0, null: false
@@ -1337,8 +1378,14 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_25_200000) do
     t.integer "unanswered_count", default: 0
     t.datetime "updated_at", null: false
     t.bigint "user_id", null: false
+    t.index ["mock_exam_template_id", "ranked"], name: "idx_mock_attempts_template_ranked"
+    t.index ["mock_exam_template_id", "submitted_at"], name: "idx_mock_attempts_template_submitted"
+    t.index ["mock_exam_template_id", "total_score"], name: "idx_mock_attempts_ranking", where: "(ranked AND (status = ANY (ARRAY[1, 2])))"
     t.index ["mock_exam_template_id"], name: "index_mock_exam_attempts_on_mock_exam_template_id"
+    t.index ["status", "expires_at"], name: "idx_mock_attempts_status_expires"
     t.index ["status"], name: "index_mock_exam_attempts_on_status"
+    t.index ["user_id", "mock_exam_template_id", "pool_set"], name: "idx_mock_attempts_one_ranked", unique: true, where: "ranked"
+    t.index ["user_id", "mock_exam_template_id"], name: "idx_mock_attempts_one_running", unique: true, where: "(status = 0)"
     t.index ["user_id", "mock_exam_template_id"], name: "idx_mock_attempts_user_template"
     t.index ["user_id"], name: "index_mock_exam_attempts_on_user_id"
   end
@@ -1383,9 +1430,11 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_25_200000) do
     t.boolean "marked_for_review", default: false, null: false
     t.bigint "mock_exam_attempt_id", null: false
     t.bigint "mock_exam_question_id", null: false
+    t.integer "position"
     t.string "selected_option_key"
     t.integer "time_spent_seconds", default: 0
     t.datetime "updated_at", null: false
+    t.datetime "visited_at"
     t.index ["mock_exam_attempt_id", "mock_exam_question_id"], name: "idx_mock_responses_attempt_question", unique: true
     t.index ["mock_exam_attempt_id"], name: "index_mock_exam_responses_on_mock_exam_attempt_id"
     t.index ["mock_exam_question_id"], name: "index_mock_exam_responses_on_mock_exam_question_id"
@@ -1944,6 +1993,15 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_25_200000) do
     t.index ["name"], name: "index_roles_on_name"
   end
 
+  create_table "saved_jobs", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.bigint "job_post_id", null: false
+    t.datetime "updated_at", null: false
+    t.bigint "user_id", null: false
+    t.index ["job_post_id"], name: "index_saved_jobs_on_job_post_id"
+    t.index ["user_id", "job_post_id"], name: "index_saved_jobs_on_user_id_and_job_post_id", unique: true
+  end
+
   create_table "scheduled_automations", force: :cascade do |t|
     t.string "action", null: false
     t.jsonb "action_config", default: {}
@@ -2482,9 +2540,15 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_25_200000) do
     t.boolean "mobile_badge_notifications", default: true, null: false
     t.boolean "mobile_comment_notifications", default: true, null: false
     t.boolean "mobile_follower_notifications", default: true, null: false
+    t.boolean "mobile_followed_post_notifications", default: false, null: false
+    t.integer "mobile_job_alert_mode", default: 1, null: false
+    t.boolean "mobile_job_deadline_reminders", default: true, null: false
+    t.boolean "mobile_job_notifications", default: true, null: false
     t.boolean "mobile_mention_notifications", default: true, null: false
     t.boolean "mobile_milestone_notifications", default: true, null: false
+    t.boolean "mobile_mock_exam_notifications", default: true, null: false
     t.boolean "mobile_reaction_notifications", default: true, null: false
+    t.boolean "mobile_weekly_digest", default: true, null: false
     t.boolean "mod_roundrobin_notifications", default: true, null: false
     t.boolean "reaction_notifications", default: true, null: false
     t.datetime "updated_at", null: false
@@ -2636,6 +2700,7 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_25_200000) do
   add_foreign_key "github_repos", "users", on_delete: :cascade
   add_foreign_key "html_variants", "users", on_delete: :cascade
   add_foreign_key "identities", "users", on_delete: :cascade
+  add_foreign_key "job_post_updates", "job_posts", on_delete: :cascade
   add_foreign_key "job_posts", "users"
   add_foreign_key "lead_submissions", "organization_lead_forms", on_delete: :cascade
   add_foreign_key "lead_submissions", "users", on_delete: :cascade
@@ -2684,6 +2749,8 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_25_200000) do
   add_foreign_key "reactions", "users", on_delete: :cascade
   add_foreign_key "recommended_articles_lists", "users"
   add_foreign_key "response_templates", "users"
+  add_foreign_key "saved_jobs", "job_posts", on_delete: :cascade
+  add_foreign_key "saved_jobs", "users", on_delete: :cascade
   add_foreign_key "scheduled_automations", "users"
   add_foreign_key "segmented_users", "audience_segments"
   add_foreign_key "segmented_users", "users"

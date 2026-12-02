@@ -120,6 +120,30 @@ module Constants
             description: I18n.t("lib.constants.settings.general.geos_with_allowed_anonymous_tracking.description"),
             placeholder: I18n.t("lib.constants.settings.general.geos_with_allowed_anonymous_tracking.placeholder")
           },
+          push_job_digest_hour_utc: {
+            description: "Hour (UTC) of the daily job alert digest and the deadline reminders, sent at half past (2 = 8 am IST)",
+            placeholder: 2
+          },
+          push_job_alert_daily_limit: {
+            description: "Instant job alerts per person per day (people who chose \"Right away\")",
+            placeholder: 3
+          },
+          push_job_deadline_reminder_days: {
+            description: "Days before a saved job's last date to remind, comma-separated",
+            placeholder: "3,1"
+          },
+          push_followed_posts_daily_limit: {
+            description: "Pushes for new posts from followed people and tags, per person per day (opt-in)",
+            placeholder: 3
+          },
+          push_weekly_digest_wday: {
+            description: "Day of the weekly digest push (0 = Sunday … 6 = Saturday)",
+            placeholder: 0
+          },
+          push_weekly_digest_hour_utc: {
+            description: "Hour (UTC) of the weekly digest push, sent at half past (4 = 10 am IST)",
+            placeholder: 4
+          },
           periodic_email_digest: {
             description: I18n.t("lib.constants.settings.general.periodic.description"),
             placeholder: 2

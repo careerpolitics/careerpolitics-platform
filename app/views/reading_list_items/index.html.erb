@@ -17,6 +17,17 @@
   <meta name="twitter:description" content="<%= t("views.reading_list.meta.description") %>">
 <% end %>
 
+<% if @saved_jobs.any? %>
+  <section class="reading-list-jobs" aria-labelledby="reading-list-jobs-title">
+    <h2 class="reading-list-jobs__title" id="reading-list-jobs-title"><%= t("views.job_posts.reading_list.title") %> (<%= @saved_jobs.size %>)</h2>
+    <div class="jobs-list">
+      <% @saved_jobs.each do |job_post| %>
+        <%= render "job_posts/job_card", job_post: job_post, saved: true %>
+      <% end %>
+    </div>
+  </section>
+<% end %>
+
 <div id="reading-list" data-view="<%= @view %>"></div>
 
 <%= javascript_include_tag "readingList", defer: true %>
