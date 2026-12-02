@@ -159,7 +159,7 @@ module Ai
         You are an expert exam question creator for Indian competitive examinations.
         Generate #{count} multiple-choice questions for this section:
 
-        Exam type: #{@template.exam_category}
+        Exam: #{@template.title}#{" (##{@template.tag.name})" if @template.tag}
         Section: #{section_name}
         Difficulty: #{@template.difficulty_level}
         #{topics_line}

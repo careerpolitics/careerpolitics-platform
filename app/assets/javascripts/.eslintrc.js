@@ -15,6 +15,7 @@ module.exports = {
   },
   globals: {
     applyColorMode: false,
+    applySignedOutColorMode: false,
     watchColorModeChanges: false,
     getCsrfToken: false,
     sendFetch: false,

@@ -74,7 +74,7 @@ module Notifications
           milestones = [1024, 2048, 4096, 8192, 16_384, 32_768, 65_536, 131_072, 262_144, 524_288, 1_048_576]
           milestone_count = article.page_views_count
         when "Reaction"
-          milestones = [64, 128, 256, 512, 1024, 2048, 4096, 8192]
+          milestones = [10, 50, 100, 500, 1000, 2048, 4096, 8192]
           milestone_count = article.public_reactions_count
         end
 

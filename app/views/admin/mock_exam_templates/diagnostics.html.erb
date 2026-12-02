@@ -35,7 +35,7 @@
           <% end %>
         </h3>
         <div class="flex items-center gap-2">
-          <span class="<%= set_detail[:total] >= set_detail[:expected] ? 'color-base-success' : 'color-base-danger' %>">
+          <span class="<%= set_detail[:total] >= set_detail[:expected] ? 'color-accent-success' : 'color-accent-danger' %>">
             <strong><%= set_detail[:total] %></strong> / <%= set_detail[:expected] %> questions
           </span>
           <% if set_detail[:total] < set_detail[:expected] && !set_detail[:published] %>
@@ -50,34 +50,34 @@
         </div>
       </div>
 
-      <table class="crayons-card w-100" style="border-collapse: collapse;">
+      <table class="crayons-table w-100">
         <thead>
         <tr>
-          <th class="p-2" style="text-align: left;">Section</th>
-          <th class="p-2" style="text-align: center;">Expected</th>
-          <th class="p-2" style="text-align: center;">Actual</th>
-          <th class="p-2" style="text-align: center;">Shortfall</th>
-          <th class="p-2" style="text-align: right;">Actions</th>
+          <th>Section</th>
+          <th>Expected</th>
+          <th>Actual</th>
+          <th>Shortfall</th>
+          <th>Actions</th>
         </tr>
         </thead>
         <tbody>
         <% set_detail[:sections].each do |section| %>
-          <tr style="border-top: 1px solid var(--card-border, #e2e8f0);">
-            <td class="p-2"><%= section[:name] %></td>
-            <td class="p-2" style="text-align: center;"><%= section[:expected] %></td>
-            <td class="p-2" style="text-align: center;">
-                <span class="<%= section[:actual] >= section[:expected] ? 'color-base-success' : 'color-base-danger' %>">
+          <tr>
+            <td><%= section[:name] %></td>
+            <td><%= section[:expected] %></td>
+            <td>
+                <span class="<%= section[:actual] >= section[:expected] ? 'color-accent-success' : 'color-accent-danger' %>">
                   <%= section[:actual] %>
                 </span>
             </td>
-            <td class="p-2" style="text-align: center;">
+            <td>
               <% if section[:shortfall] > 0 %>
-                <span class="color-base-danger fw-bold"><%= section[:shortfall] %></span>
+                <span class="color-accent-danger fw-bold"><%= section[:shortfall] %></span>
               <% else %>
-                <span class="color-base-success">0</span>
+                <span class="color-accent-success">0</span>
               <% end %>
             </td>
-            <td class="p-2" style="text-align: right;">
+            <td>
               <% if section[:shortfall] > 0 && !set_detail[:published] %>
                 <%= button_to "Regen Section",
                               regenerate_section_admin_mock_exam_template_path(@template, section: section[:name]),

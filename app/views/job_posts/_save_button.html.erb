@@ -1,0 +1,21 @@
+<%# locals: job_post, saved (Boolean), compact (on cards: the icon only)
+    The bookmark used for saving posts: outline, filled once saved. A saved job shows in the Reading List, and
+    its updates (admit card, result…) are notified. %>
+<% label = saved ? t("views.job_posts.card.saved") : t("views.job_posts.card.save") %>
+<% icon = crayons_icon_tag(saved ? "save-filled" : "save", aria_hidden: true) %>
+<% classes = compact ? "crayons-btn crayons-btn--ghost crayons-btn--icon" : "crayons-btn crayons-btn--outlined crayons-btn--icon-left" %>
+<% if user_signed_in? %>
+  <%= button_to save_job_post_path(job_post), method: :post,
+                form_class: "job-save#{' job-save--compact' if compact}",
+                class: "#{classes}#{' job-save--on' if saved}",
+                title: saved ? label : t("views.job_posts.card.save_hint"),
+                aria: { pressed: saved, label: "#{label}: #{job_post.title}" } do %>
+    <%= icon %><% unless compact %><span class="job-actions__text"><%= label %></span><% end %>
+  <% end %>
+<% else %>
+  <%= link_to new_user_session_path, class: "job-save#{' job-save--compact' if compact} #{classes}",
+                                     title: t("views.job_posts.card.sign_in_to_save"),
+                                     aria: { label: t("views.job_posts.card.sign_in_to_save") } do %>
+    <%= icon %><% unless compact %><span class="job-actions__text"><%= label %></span><% end %>
+  <% end %>
+<% end %>

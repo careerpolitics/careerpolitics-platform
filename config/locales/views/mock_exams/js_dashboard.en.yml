@@ -1,0 +1,53 @@
+en:
+  views:
+    mock_exams:
+      js:
+        dashboard:
+          loading: Loading dashboard…
+          load_failed: Unable to load your dashboard.
+          heading: My mock tests
+          all_tests: All mock tests
+          upgrade:
+            title: You've used today's free tests
+            text: CP++ members can take unlimited tests.
+            button: Upgrade to CP++
+          summary:
+            total_attempts: Total attempts
+            completed: Completed
+            best_score: Best score
+            avg_accuracy: Avg accuracy
+            streak: Streak
+            streak_value: "%{count}d"
+            percent: "%{value}%"
+            none: "—"
+          trend_heading: Your scores over time
+          sections_heading: Accuracy by section
+          attempts_heading: Your attempts
+          search_placeholder: Search by exam name…
+          search_label: Search your attempts
+          performance:
+            label: Performance
+            all: All
+            high: "≥70%"
+            mid: 40–69%
+            low: "<40%"
+          sort:
+            label: Sort
+            newest: Newest
+            oldest: Oldest
+            score_high: Best
+            score_low: Worst
+            percentile: Percentile
+          filtered:
+            one: "%{count} of %{total} attempt"
+            other: "%{count} of %{total} attempts"
+          clear: Clear
+          empty: No attempts yet.
+          empty_cta: Start your first test!
+          no_match: No attempts match your filters.
+          attempt:
+            score: Score
+            accuracy: Accuracy
+            percentile: Percentile
+            review: Review
+            no_date: "—"

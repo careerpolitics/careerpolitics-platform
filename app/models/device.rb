@@ -62,7 +62,13 @@ class Device < ApplicationRecord
     # Rpush's FCM (HTTP v1) client sends and validates `device_token`; `registration_ids`
     # is the legacy GCM field and leaves the token blank.
     n.device_token = token
-    n.priority = "high"
+    # Replies, mentions and moderation wake the phone and keep for 3 days; reactions, followers and
+    # milestones are normal priority and expire after a day (no burst of old likes after a weekend offline)
+    options = payload.respond_to?(:to_h) ? payload.to_h.with_indifferent_access : {}
+    urgent = options[:priority].to_s == PushNotifications::NotificationTypes::PRIORITY_HIGH
+    n.priority = urgent ? "high" : "normal"
+    n.expiry = urgent ? 3.days.to_i : 1.day.to_i
+    n.collapse_key = options[:collapse_key] if options[:collapse_key].present?
     n.data = android_data(title, body, payload)
     n.save!
   end
@@ -71,7 +77,7 @@ class Device < ApplicationRecord
   def android_data(title, body, payload)
     payload.to_h
            .transform_keys(&:to_s)
-           .merge("title" => title, "body" => body)
+           .merge("title" => title, "body" => body, "recipient_id" => user_id&.to_s)
            .compact
            .transform_values { |value| value.is_a?(Hash) || value.is_a?(Array) ? value.to_json : value.to_s }
   end

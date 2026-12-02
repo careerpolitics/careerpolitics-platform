@@ -1,0 +1,233 @@
+<% job = @job_post %>
+<% community = Settings::Community.community_name %>
+<% next_date = job.next_important_date %>
+<% deadline_text = job.deadline_at && " – #{t('views.job_posts.show.last_date')} #{l(job.deadline_at.to_date, format: :long)}" %>
+<% content_for :title, "#{job.title}#{deadline_text} - #{community}" %>
+<% content_for :page_meta do %>
+  <% description = job.description.presence&.then { |text| strip_tags(text).squish.truncate(160) } ||
+                   [job.organization_name, job_post_type_label(job.post_type), deadline_text&.delete_prefix(" – ")].compact.join(" · ") %>
+  <meta name="description" content="<%= description %>">
+  <meta property="og:title" content="<%= job.title %>">
+  <meta property="og:description" content="<%= description %>">
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="<%= URL.url(job.path) %>">
+  <link rel="canonical" href="<%= URL.url(job.path) %>">
+  <% unless job.available? %>
+    <%# Closed or not public: reachable for links people shared, but out of search results %>
+    <meta name="robots" content="noindex, follow">
+  <% end %>
+<% end %>
+
+<% if job.available? && job.online_form? %>
+  <script type="application/ld+json"><%= raw json_escape(job_posting_schema(job).to_json) %></script>
+<% end %>
+
+<% apply_label = case job.post_type
+                 when "admit_card" then t("views.job_posts.show.download_admit_card")
+                 when "new_update" then t("views.job_posts.show.check_result")
+                 when "answer_key" then t("views.job_posts.show.view_answer_key")
+                 else t("views.job_posts.show.apply_online")
+                 end %>
+<% saved = @saved_ids.include?(job.id) %>
+
+<div class="job-page">
+  <article class="job-page__main crayons-card">
+    <% unless job.available? || job.closed? %>
+      <p class="job-notice job-notice--warning"><%= t("views.job_posts.show.not_published_notice", status: job.status.humanize) %></p>
+    <% end %>
+    <% if job.closed? %>
+      <p class="job-notice"><%= t("views.job_posts.show.closed_notice") %></p>
+    <% end %>
+
+    <header class="job-head">
+      <span class="job-logo job-logo--large" aria-hidden="true"><%= (job.organization_name.presence || job.title).to_s.scan(/\b[[:alnum:]]/).first(4).join.upcase %></span>
+      <div>
+        <h1 class="job-head__title"><%= job.title %></h1>
+        <% if job.organization_name.present? %>
+          <p class="job-head__org"><%= job.organization_name %><% if job.department.present? %> · <%= job.department %><% end %></p>
+        <% end %>
+      </div>
+    </header>
+
+    <div class="job-card__chips">
+      <%= job_post_status_chip(job) %>
+      <% if job.new? && !job.closed? %><span class="job-chip job-chip--new"><%= t("views.job_posts.status.new") %></span><% end %>
+      <% if job.tag %>
+        <%= link_to tag_path(job.tag.name), class: "crayons-tag crayons-tag--monochrome" do %><span class="crayons-tag__prefix">#</span><%= job.tag.name %><% end %>
+        <%# The tag follow: new posts and jobs in #tag (followButtons.js) %>
+        <button class="crayons-btn crayons-btn--s crayons-btn--outlined follow-action-button" data-info="<%= DataInfo.to_json(object: job.tag) %>">
+          <%= t("views.job_posts.index.follow", tag: job.tag.name) %>
+        </button>
+      <% elsif job.category.present? %>
+        <%= link_to job_post_category_label(job.category), job_posts_path(category: job.category), class: "job-chip" %>
+      <% end %>
+    </div>
+    <% timeline = job_post_timeline(job) %>
+    <% if job.closed? %>
+      <p class="job-next"><%= t("views.job_posts.show.closed_save_hint") %></p>
+    <% end %>
+    <p class="job-sub">
+      <% if job.published_at %><%= t("views.job_posts.show.posted", date: l(job.published_at.to_date, format: :long)) %> · <% end %>
+      <%= t("views.job_posts.show.updated", date: l(job.updated_at.to_date, format: :long)) %>
+      <% if job.source_name.present? %> · <%= t("views.job_posts.show.source", name: job.source_name) %><% end %>
+    </p>
+
+    <% facts = [
+         [t("views.job_posts.show.vacancies"), job.vacancies && number_with_delimiter(job.vacancies, delimiter: ",")],
+         [t("views.job_posts.show.qualification"), job_post_qualification(job)],
+         [t("views.job_posts.show.age_limit"), job_post_age(job)],
+         [t("views.job_posts.show.application_fee"), job.application_fee.presence],
+         [t("views.job_posts.show.salary"), job_post_salary(job)],
+         [t("views.job_posts.show.location"), job.location.presence || job.state.presence],
+       ].select { |_label, value| value.present? } %>
+    <% if facts.any? %>
+      <dl class="job-facts">
+        <% facts.each do |label, value| %>
+          <div><dt><%= label %></dt><dd><%= value %></dd></div>
+        <% end %>
+      </dl>
+    <% end %>
+
+    <% if timeline.any? %>
+      <section class="job-section">
+        <h2><%= t("views.job_posts.show.timeline") %></h2>
+        <%# The stage before the current one stays; older ones fold away (most recruitments have 5-10 stages) %>
+        <% current_index = timeline.index { |item| item[:current] } || timeline.size %>
+        <% earlier = timeline.first([current_index - 1, 0].max) %>
+        <% if earlier.any? %>
+          <details class="job-timeline-earlier">
+            <summary><%= t("views.job_posts.show.earlier_stages", count: earlier.size) %></summary>
+            <ol class="job-timeline">
+              <% earlier.each do |entry| %>
+                <%= render "job_posts/timeline_item", entry: entry %>
+              <% end %>
+            </ol>
+          </details>
+        <% end %>
+        <ol class="job-timeline">
+          <% (timeline - earlier).each do |entry| %>
+            <%= render "job_posts/timeline_item", entry: entry %>
+          <% end %>
+        </ol>
+      </section>
+    <% end %>
+
+    <% dates = job.key_dates.present? ? job.important_dates_list : [] %>
+    <% if dates.any? %>
+      <section class="job-section">
+        <h2><%= t("views.job_posts.show.important_dates") %></h2>
+        <table class="job-dates crayons-card crayons-card--secondary">
+          <tbody>
+            <% dates.each do |entry| %>
+              <% days = (entry[:date] - Time.zone.today).to_i %>
+              <tr class="<%= 'job-dates__next' if entry == next_date %><%= 'job-dates__past' if days.negative? %>">
+                <td>
+                  <%= entry[:label] %>
+                  <% if entry == next_date && days <= 14 %>
+                    · <%= days.zero? ? t("views.job_posts.status.closes_today") : t("views.job_posts.show.in_days", count: days) %>
+                  <% end %>
+                </td>
+                <td><%= l(entry[:date], format: :long) %></td>
+              </tr>
+            <% end %>
+          </tbody>
+        </table>
+      </section>
+    <% end %>
+
+    <% if job.description.present? %>
+      <section class="job-section job-section--text">
+        <h2><%= t("views.job_posts.show.about") %></h2>
+        <%= simple_format(sanitize(job.description, tags: %w[p br strong em b i ul ol li a h3 h4], attributes: %w[href])) %>
+      </section>
+    <% end %>
+
+    <% if job.qualification.present? %>
+      <section class="job-section job-section--text">
+        <h2><%= t("views.job_posts.show.eligibility") %></h2>
+        <%= simple_format(job.qualification) %>
+      </section>
+    <% end %>
+
+    <% links = [
+         [job.apply_link, apply_label],
+         [job.notification_url, t("views.job_posts.show.notification_pdf")],
+         [(job.notification_mirror.url if job.notification_mirror.present?), t("views.job_posts.show.notification_mirror")],
+         [job.official_website, t("views.job_posts.show.official_website")],
+       ].select { |url, _label| url.present? } %>
+    <% if links.any? || job.article_path %>
+      <section class="job-section">
+        <h2><%= t("views.job_posts.show.official_links") %></h2>
+        <div class="job-links crayons-card crayons-card--secondary">
+          <% links.each do |url, label| %>
+            <%= link_to url, class: "job-links__row", target: "_blank", rel: "noopener nofollow" do %>
+              <%= crayons_icon_tag("external-link", aria_hidden: true) %><span><%= label %></span>
+            <% end %>
+          <% end %>
+          <% if job.article_path %>
+            <%= link_to job.article_path, class: "job-links__row" do %>
+              <%= crayons_icon_tag("link", aria_hidden: true) %><span><%= t("views.job_posts.show.full_article") %></span>
+            <% end %>
+          <% end %>
+        </div>
+      </section>
+    <% end %>
+
+    <% if @mock_exams.any? %>
+      <section class="job-section">
+        <h2><%= t("views.job_posts.show.practice") %></h2>
+        <div class="job-practice crayons-card crayons-card--secondary">
+          <% @mock_exams.each do |mock_exam| %>
+            <%= link_to mock_exam_path(mock_exam.slug) do %>
+              <span><%= mock_exam.title %></span><small><%= t("views.job_posts.show.mock_questions", count: mock_exam.total_questions) %></small>
+            <% end %>
+          <% end %>
+        </div>
+      </section>
+    <% end %>
+
+    <% if @related_job_posts.any? %>
+      <section class="job-section">
+        <h2><%= t("views.job_posts.show.related_jobs") %></h2>
+        <div class="jobs-list">
+          <% @related_job_posts.each do |related| %>
+            <%= render "job_posts/job_card", job_post: related, saved: @saved_ids.include?(related.id) %>
+          <% end %>
+        </div>
+      </section>
+    <% end %>
+
+    <% if user_signed_in? && policy(job).edit? %>
+      <p class="job-sub"><%= link_to t("views.job_posts.show.edit"), edit_job_post_path(job) %></p>
+    <% end %>
+  </article>
+
+  <%# Phones: a bar fixed to the bottom (above the Android app's tabs); desktop: a sticky card %>
+  <aside class="job-actions" aria-label="<%= apply_label %>">
+    <div class="job-actions__when">
+      <% if job.online_form? && job.deadline_at %>
+        <span class="job-actions__label"><%= t("views.job_posts.show.last_date") %></span>
+        <strong class="job-actions__date"><%= l(job.deadline_at.to_date, format: :long) %></strong>
+        <% unless job.closed? %>
+          <span class="job-actions__left"><%= t("views.job_posts.show.days_left", count: [job.days_left, 0].max) %></span>
+        <% end %>
+      <% elsif next_date %>
+        <span class="job-actions__label"><%= next_date[:label] %></span>
+        <strong class="job-actions__date"><%= l(next_date[:date], format: :long) %></strong>
+      <% end %>
+    </div>
+    <% if job.apply_link.present? && !job.closed? %>
+      <%= link_to job.apply_link, class: "crayons-btn job-actions__apply", target: "_blank", rel: "noopener nofollow" do %>
+        <%= crayons_icon_tag("external-link", aria_hidden: true) %><span><%= apply_label %></span>
+      <% end %>
+    <% end %>
+    <% if job.notification_url.present? %>
+      <%= link_to job.notification_url, class: "crayons-btn crayons-btn--outlined job-actions__pdf", target: "_blank",
+                                        rel: "noopener nofollow", title: t("views.job_posts.show.notification_pdf") do %>
+        <%= crayons_icon_tag("copy", aria_hidden: true) %><span class="job-actions__text"><%= t("views.job_posts.show.notification_pdf") %></span>
+      <% end %>
+    <% end %>
+    <%= render "job_posts/save_button", job_post: job, saved: saved, compact: false %>
+    <%= render "shared/share_menu", url: URL.url(job.path), title: job.title %>
+  </aside>
+</div>

@@ -8,7 +8,7 @@
     <thead>
     <tr>
       <th>Title</th>
-      <th>Category</th>
+      <th>Exam (tag)</th>
       <th>Questions</th>
       <th>Duration</th>
       <th>Pool</th>
@@ -21,11 +21,11 @@
     <% @templates.each do |template| %>
       <tr>
         <td><%= template.title %></td>
-        <td><%= template.exam_category.titleize %></td>
+        <td><%= template.tag ? "##{template.tag.name}" : "—" %></td>
         <td><%= template.total_questions %></td>
         <td><%= template.duration_minutes %> min</td>
         <td>
-          <% pool_count = template.pool_questions.count %>
+          <% pool_count = @pool_counts[template.id].to_i %>
           <% if pool_count >= template.total_questions %>
             <span class="c-indicator c-indicator--success"><%= pool_count %> ready</span>
           <% elsif pool_count > 0 %>
@@ -54,4 +54,5 @@
     <% end %>
     </tbody>
   </table>
+  <div class="mt-4"><%= paginate @templates %></div>
 </div>

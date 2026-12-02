@@ -1,0 +1,251 @@
+<%# locals: job_post, url, method %>
+<% similar = job_post.title.present? ? JobPost.where.not(id: job_post.id).where("title ILIKE ?", "%#{JobPost.sanitize_sql_like(job_post.title.first(24))}%").limit(3) : JobPost.none %>
+<%= form_with model: job_post, scope: :job_post, url: url, method: method, local: true, class: "grid gap-4 l:grid-cols-3" do |form| %>
+  <div class="l:col-span-2 grid gap-4">
+    <% if job_post.errors.any? %>
+      <div class="crayons-notice crayons-notice--danger" role="alert">
+        <p class="fw-bold">Please fix the following:</p>
+        <ul class="pl-4">
+          <% job_post.errors.full_messages.each do |message| %><li><%= message %></li><% end %>
+        </ul>
+      </div>
+    <% end %>
+
+    <section class="crayons-card p-6 grid gap-4">
+      <h2 class="crayons-subtitle-1">Basics</h2>
+      <div class="crayons-field">
+        <%= form.label :title, "Title", class: "crayons-field__label" %>
+        <%= form.text_field :title, required: true, class: "crayons-textfield", placeholder: "SSC CGL 2026 Online Form" %>
+      </div>
+      <div class="grid gap-4 m:grid-cols-3">
+        <div class="crayons-field">
+          <%= form.label :post_type, "Type", class: "crayons-field__label" %>
+          <%= form.select :post_type, JobPost::POST_TYPES.values.map { |type| [job_post_type_label(type), type] }, {}, class: "crayons-select" %>
+        </div>
+        <div class="crayons-field">
+          <%= form.label :category, "Category", class: "crayons-field__label" %>
+          <%= form.select :category, JobPost::CATEGORIES.map { |category| [job_post_category_label(category), category] },
+                          { include_blank: "—" }, class: "crayons-select" %>
+        </div>
+        <div class="crayons-field">
+          <%= form.label :state, "State", class: "crayons-field__label" %>
+          <%= form.select :state, JobPost::STATES, { include_blank: "—" }, class: "crayons-select" %>
+        </div>
+      </div>
+      <div class="grid gap-4 m:grid-cols-2">
+        <div class="crayons-field">
+          <%= form.label :organization_name, "Organisation", class: "crayons-field__label" %>
+          <%= form.text_field :organization_name, class: "crayons-textfield" %>
+        </div>
+        <div class="crayons-field">
+          <%= form.label :department, "Department (optional)", class: "crayons-field__label" %>
+          <%= form.text_field :department, class: "crayons-textfield", placeholder: "Ministry of Railways" %>
+        </div>
+      </div>
+      <div class="crayons-field">
+        <%= form.label :location, "Location (optional)", class: "crayons-field__label" %>
+        <%= form.text_field :location, class: "crayons-textfield", placeholder: "All India / Patna / Remote" %>
+      </div>
+    </section>
+
+    <section class="crayons-card p-6 grid gap-4">
+      <h2 class="crayons-subtitle-1">Eligibility and pay</h2>
+      <fieldset class="crayons-field">
+        <legend class="crayons-field__label">Qualification</legend>
+        <div class="flex flex-wrap gap-4">
+          <%= form.collection_check_boxes :qualification_levels, JobPost::QUALIFICATION_LEVELS, :itself,
+                                          ->(level) { job_post_qualification_label(level) } do |box| %>
+            <label class="crayons-field crayons-field--checkbox"><%= box.check_box(class: "crayons-checkbox") %> <%= box.text %></label>
+          <% end %>
+        </div>
+      </fieldset>
+      <div class="grid gap-4 m:grid-cols-3">
+        <div class="crayons-field">
+          <%= form.label :vacancies, "Vacancies", class: "crayons-field__label" %>
+          <%= form.number_field :vacancies, min: 1, class: "crayons-textfield" %>
+        </div>
+        <div class="crayons-field">
+          <%= form.label :age_min, "Age min", class: "crayons-field__label" %>
+          <%= form.number_field :age_min, min: 10, max: 80, class: "crayons-textfield" %>
+        </div>
+        <div class="crayons-field">
+          <%= form.label :age_max, "Age max", class: "crayons-field__label" %>
+          <%= form.number_field :age_max, min: 10, max: 80, class: "crayons-textfield" %>
+        </div>
+      </div>
+      <div class="grid gap-4 m:grid-cols-3">
+        <div class="crayons-field">
+          <%= form.label :application_fee, "Application fee", class: "crayons-field__label" %>
+          <%= form.text_field :application_fee, class: "crayons-textfield", placeholder: "₹100 (SC/ST/Women: free)" %>
+        </div>
+        <div class="crayons-field">
+          <%= form.label :salary_min, "Salary min (₹/month)", class: "crayons-field__label" %>
+          <%= form.number_field :salary_min, min: 0, class: "crayons-textfield" %>
+        </div>
+        <div class="crayons-field">
+          <%= form.label :salary_max, "Salary max (₹/month)", class: "crayons-field__label" %>
+          <%= form.number_field :salary_max, min: 0, class: "crayons-textfield" %>
+        </div>
+      </div>
+      <div class="crayons-field">
+        <%= form.label :qualification, "Eligibility details (optional)", class: "crayons-field__label" %>
+        <%= form.text_area :qualification, rows: 2, class: "crayons-textfield" %>
+      </div>
+      <div class="crayons-field">
+        <%= form.label :description, "Details: how to apply, selection process", class: "crayons-field__label" %>
+        <%= form.text_area :description, rows: 6, class: "crayons-textfield" %>
+      </div>
+    </section>
+
+    <section class="crayons-card p-6 grid gap-4">
+      <h2 class="crayons-subtitle-1">Dates</h2>
+      <div class="grid gap-4 m:grid-cols-2">
+        <div class="crayons-field">
+          <%= form.label :deadline_at, "Last date to apply", class: "crayons-field__label" %>
+          <%= form.date_field :deadline_at, value: job_post.deadline_at&.to_date, class: "crayons-textfield" %>
+          <p class="crayons-field__description">Sets "Closing soon" / "Closed" and when the post closes.</p>
+        </div>
+        <div class="crayons-field">
+          <%= form.label :exam_date, "Exam date", class: "crayons-field__label" %>
+          <%= form.date_field :exam_date, class: "crayons-textfield" %>
+        </div>
+      </div>
+      <div class="crayons-field">
+        <span class="crayons-field__label">Important dates (shown as a table on the job page)</span>
+        <div class="grid gap-2" data-key-dates>
+          <% (job_post.key_dates.presence || [{ "label" => "", "date" => "" }]).each do |entry| %>
+            <div class="flex gap-2" data-key-date-row>
+              <input type="text" name="job_post[key_dates][][label]" value="<%= entry["label"] %>" class="crayons-textfield" placeholder="e.g. Apply online starts" aria-label="Label">
+              <input type="date" name="job_post[key_dates][][date]" value="<%= entry["date"] %>" class="crayons-textfield" style="max-width: 190px" aria-label="Date">
+              <button type="button" class="crayons-btn crayons-btn--ghost crayons-btn--s" data-remove-key-date aria-label="Remove">×</button>
+            </div>
+          <% end %>
+        </div>
+        <button type="button" class="crayons-btn crayons-btn--secondary crayons-btn--s mt-2" data-add-key-date>+ Add date</button>
+      </div>
+    </section>
+
+    <section class="crayons-card p-6 grid gap-4">
+      <h2 class="crayons-subtitle-1">Links</h2>
+      <div class="grid gap-4 m:grid-cols-2">
+        <div class="crayons-field">
+          <%= form.label :apply_url, "Apply online / admit card / result URL", class: "crayons-field__label" %>
+          <%= form.url_field :apply_url, class: "crayons-textfield", placeholder: "https://ssc.gov.in/…" %>
+        </div>
+        <div class="crayons-field">
+          <%= form.label :notification_url, "Notification PDF URL", class: "crayons-field__label" %>
+          <%= form.url_field :notification_url, class: "crayons-textfield", placeholder: "https://…/notice.pdf" %>
+          <%# A copy for when the official site is down (shown next to the official link) %>
+          <label class="crayons-field__label mt-2" for="job_post_notification_mirror">Copy of the PDF (optional, PDF up to 20 MB)</label>
+          <%= form.file_field :notification_mirror, accept: "application/pdf", class: "crayons-textfield" %>
+          <% if job_post.notification_mirror.present? %>
+            <p class="fs-s color-base-70">
+              <%= link_to "Current copy", job_post.notification_mirror.url, target: "_blank", rel: "noopener", class: "c-link" %> ·
+              <label><%= form.check_box :remove_notification_mirror %> Remove</label>
+            </p>
+          <% end %>
+        </div>
+        <div class="crayons-field">
+          <%= form.label :official_website, "Official website", class: "crayons-field__label" %>
+          <%= form.url_field :official_website, class: "crayons-textfield", placeholder: "https://ssc.gov.in" %>
+        </div>
+        <div class="crayons-field">
+          <%= form.label :link, "Companion article (path on this site)", class: "crayons-field__label" %>
+          <%= form.text_field :link, class: "crayons-textfield", placeholder: "/the_cp_team/ssc-cgl-2026-syllabus" %>
+        </div>
+        <div class="crayons-field">
+          <%= form.label :source_name, "Source name", class: "crayons-field__label" %>
+          <%= form.text_field :source_name, class: "crayons-textfield", placeholder: "Employment News" %>
+        </div>
+        <div class="crayons-field">
+          <%= form.label :source_url, "Source URL", class: "crayons-field__label" %>
+          <%= form.url_field :source_url, class: "crayons-textfield" %>
+        </div>
+      </div>
+    </section>
+
+    <section class="crayons-card p-6 grid gap-4">
+      <h2 class="crayons-subtitle-1">Publishing</h2>
+      <div class="grid gap-4 m:grid-cols-3">
+        <div class="crayons-field">
+          <%= form.label :status, "Status", class: "crayons-field__label" %>
+          <%= form.select :status, JobPost::STATUSES.map { |status| [status.humanize, status] }, {}, class: "crayons-select" %>
+        </div>
+        <div class="crayons-field">
+          <%= form.label :starts_at, "Publish at (when scheduled)", class: "crayons-field__label" %>
+          <%= form.datetime_local_field :starts_at, class: "crayons-textfield" %>
+        </div>
+        <div class="crayons-field">
+          <%= form.label :expires_at, "Closes (default: day after the last date)", class: "crayons-field__label" %>
+          <%= form.datetime_local_field :expires_at, class: "crayons-textfield" %>
+        </div>
+      </div>
+      <div class="grid gap-4 m:grid-cols-3">
+        <label class="crayons-field crayons-field--checkbox">
+          <%= form.check_box :featured, class: "crayons-checkbox" %> Featured
+        </label>
+        <div class="crayons-field">
+          <%= form.label :position, "Position (lower first)", class: "crayons-field__label" %>
+          <%= form.number_field :position, class: "crayons-textfield" %>
+        </div>
+        <div class="crayons-field">
+          <%= form.label :color, "Accent colour (featured)", class: "crayons-field__label" %>
+          <%= form.text_field :color, class: "crayons-textfield", placeholder: "#3b49df", pattern: "#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})" %>
+        </div>
+      </div>
+    </section>
+
+    <div class="crayons-card p-4 flex gap-2 justify-end items-center" style="position: sticky; bottom: 0">
+      <span class="color-secondary flex-1">Edits by the author send a published post back to review.</span>
+      <%= button_tag "Save draft", type: "submit", name: "commit_status", value: "draft", class: "crayons-btn crayons-btn--secondary" %>
+      <%= button_tag "Schedule", type: "submit", name: "commit_status", value: "scheduled", class: "crayons-btn crayons-btn--secondary" %>
+      <%= button_tag "Publish", type: "submit", name: "commit_status", value: "published", class: "crayons-btn" %>
+      <%= button_tag "Save", type: "submit", class: "crayons-btn crayons-btn--outlined" %>
+    </div>
+  </div>
+
+  <aside class="grid gap-4 content-start">
+    <% if job_post.persisted? %>
+      <div>
+        <p class="crayons-subtitle-3 mb-2">Preview (job card)</p>
+        <%= render "job_posts/job_card", job_post: job_post, saved: false %>
+      </div>
+    <% end %>
+    <div class="crayons-card p-4">
+      <p class="crayons-subtitle-3 mb-2">Checks</p>
+      <ul class="pl-4 fs-s">
+        <% similar.each do |other| %>
+          <li class="color-accent-warning">Similar post: <%= link_to other.title, edit_admin_job_post_path(other), class: "c-link" %> (<%= other.status %>)</li>
+        <% end %>
+        <% if job_post.online_form? && job_post.deadline_at.blank? %>
+          <li class="color-accent-warning">No last date: it won't close by itself</li>
+        <% elsif job_post.deadline_at&.past? %>
+          <li class="color-accent-warning">The last date has passed</li>
+        <% elsif job_post.deadline_at %>
+          <li>Last date is in the future</li>
+        <% end %>
+        <li class="<%= 'color-accent-warning' if job_post.notification_url.blank? %>"><%= job_post.notification_url.present? ? "Notification PDF linked" : "No notification PDF link" %></li>
+        <li class="<%= 'color-accent-warning' if job_post.apply_link.blank? %>"><%= job_post.apply_link.present? ? "Apply link set" : "No apply / official link" %></li>
+        <li class="<%= 'color-accent-warning' if job_post.category.blank? %>"><%= job_post.category.present? ? "Category set (filters, alerts)" : "No category: it won't appear in category filters" %></li>
+      </ul>
+    </div>
+  </aside>
+<% end %>
+
+<script>
+  (function () {
+    var list = document.querySelector('[data-key-dates]');
+    if (!list) return;
+    document.querySelector('[data-add-key-date]').addEventListener('click', function () {
+      var row = list.querySelector('[data-key-date-row]').cloneNode(true);
+      row.querySelectorAll('input').forEach(function (input) { input.value = ''; });
+      list.appendChild(row);
+    });
+    list.addEventListener('click', function (event) {
+      if (!event.target.matches('[data-remove-key-date]')) return;
+      var rows = list.querySelectorAll('[data-key-date-row]');
+      if (rows.length > 1) event.target.closest('[data-key-date-row]').remove();
+      else rows[0].querySelectorAll('input').forEach(function (input) { input.value = ''; });
+    });
+  })();
+</script>

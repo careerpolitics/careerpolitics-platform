@@ -1,31 +1,23 @@
 import { h } from 'preact';
+import { locale } from '@utilities/locale';
 
-const STATUS_COLORS = {
-  not_visited: 'var(--card-secondary-bg)',
-  not_answered: 'var(--accent-danger)',
-  answered: 'var(--accent-success)',
-  review: '#7c3aed',
-  answered_review: '#9b59b6',
-};
+const t = (key, params) => locale(`views.mock_exams.js.palette.${key}`, params);
 
-const STATUS_LABELS = {
-  answered: 'Answered',
-  review: 'For Review',
-  not_answered: 'Not Answered',
-  not_visited: 'Not Visited',
-  answered_review: 'Answered & Marked',
-};
+// The legend's order; the colours are mock-palette__dot--<status> (mock_exams/_exam.scss)
+const STATUSES = ['answered', 'review', 'not_answered', 'not_visited', 'answered_review'];
 
 function getStatus(question, responses) {
   const resp = responses[question.id];
-  if (!resp) return 'not_visited';
+  // Every question has a (blank) response from the start; "visited" says whether it was opened
+  if (!resp || (!resp.visited && !resp.selected_option_key && !resp.marked_for_review)) return 'not_visited';
   if (resp.marked_for_review && resp.selected_option_key) return 'answered_review';
   if (resp.marked_for_review) return 'review';
   if (resp.selected_option_key) return 'answered';
   return 'not_answered';
 }
 
-export function QuestionPalette({ questions, responses, currentIndex, onNavigate, sectionsConfig }) {
+// isLocked(question): timed sections — questions of other sections can't be opened
+export function QuestionPalette({ questions, responses, currentIndex, onNavigate, sectionsConfig, isLocked = () => false }) {
   const counts = {};
   questions.forEach((q) => {
     const s = getStatus(q, responses);
@@ -64,7 +56,7 @@ export function QuestionPalette({ questions, responses, currentIndex, onNavigate
   } else {
     // Fallback: group by section_name
     questions.forEach((q, i) => {
-      const name = q.section_name || 'Questions';
+      const name = q.section_name || t('questions');
       if (!sectionMap.has(name)) {
         const entry = { name, items: [] };
         sectionMap.set(name, entry);
@@ -79,7 +71,7 @@ export function QuestionPalette({ questions, responses, currentIndex, onNavigate
 
   return (
     <div>
-      <h4 class="fw-bold mb-3 fs-s">Question Palette</h4>
+      <h4 class="fw-bold mb-3 fs-s">{t('heading')}</h4>
 
       {/* Section-grouped dots */}
       {activeSections.map((sec, secIdx) => {
@@ -88,41 +80,27 @@ export function QuestionPalette({ questions, responses, currentIndex, onNavigate
         ).length;
 
         return (
-          <div key={sec.name} style={{ marginBottom: '12px' }}>
-            <div class="flex items-center justify-between" style={{ marginBottom: '4px', cursor: 'pointer' }}>
-              <span class="fs-xs fw-bold">Section {secIdx + 1}: {sec.name}</span>
+          <div key={sec.name} class="mock-palette__section">
+            <div class="flex items-center justify-between mb-1">
+              <span class="fs-xs fw-bold">{t('section', { index: secIdx + 1, name: sec.name })}</span>
               <span class="fs-xs color-secondary">{answered}/{sec.items.length}</span>
             </div>
-            <div class="flex flex-wrap" style={{ gap: 0 }}>
+            <div class="flex flex-wrap">
               {sec.items.map(({ question: q, index: i }) => {
                 const status = getStatus(q, responses);
                 const isCurrent = i === currentIndex;
+                const locked = isLocked(q);
+                const label = t(locked ? 'question_closed' : 'question', { number: i + 1, status: t(`status.${status}`) });
                 return (
                   <button
                     key={q.id}
+                    type="button"
+                    class={`mock-palette__dot mock-palette__dot--${status}${isCurrent ? ' mock-palette__dot--current' : ''}`}
                     onClick={() => onNavigate(i)}
-                    style={{
-                      width: '32px',
-                      height: '32px',
-                      borderRadius: '6px',
-                      border: isCurrent
-                        ? '2px solid var(--accent-brand)'
-                        : `1px solid ${status === 'not_visited' ? 'var(--card-border)' : 'transparent'}`,
-                      boxShadow: isCurrent ? '0 0 0 2px var(--accent-brand-a10)' : 'none',
-                      background: STATUS_COLORS[status],
-                      color: status === 'not_visited' ? 'inherit' : 'white',
-                      cursor: 'pointer',
-                      fontSize: '0.75rem',
-                      fontWeight: isCurrent ? 'bold' : '600',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      margin: '2px',
-                      transition: 'transform 0.1s',
-                    }}
-                    onMouseEnter={(e) => { e.currentTarget.style.transform = 'scale(1.12)'; }}
-                    onMouseLeave={(e) => { e.currentTarget.style.transform = 'scale(1)'; }}
-                    title={`Q${i + 1}: ${STATUS_LABELS[status]}`}
+                    disabled={locked}
+                    aria-label={label}
+                    aria-current={isCurrent ? 'step' : undefined}
+                    title={label}
                   >
                     {i + 1}
                   </button>
@@ -134,24 +112,13 @@ export function QuestionPalette({ questions, responses, currentIndex, onNavigate
       })}
 
       {/* Legend */}
-      <div style={{ borderTop: '1px solid var(--card-border)', paddingTop: '8px', marginTop: '4px' }}>
-        <div class="fs-xs color-secondary" style={{ marginBottom: '6px' }}>Legend:</div>
+      <div class="mock-palette__legend">
+        <div class="fs-xs color-secondary mb-1">{t('legend')}</div>
         <div class="flex flex-col gap-1">
-          {Object.entries(STATUS_LABELS).map(([key, label]) => (
+          {STATUSES.map((key) => (
             <div key={key} class="flex items-center gap-2 fs-xs">
-              <div
-                style={{
-                  width: '14px',
-                  height: '14px',
-                  borderRadius: '3px',
-                  background: STATUS_COLORS[key],
-                  border: key === 'not_visited' ? '1px solid var(--card-border)' : 'none',
-                  flexShrink: 0,
-                }}
-              />
-              <span>
-                {label} ({counts[key] || 0})
-              </span>
+              <div class={`mock-palette__swatch mock-palette__dot--${key}`} />
+              <span>{t('legend_item', { status: t(`status.${key}`), count: counts[key] || 0 })}</span>
             </div>
           ))}
         </div>

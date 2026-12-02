@@ -19,6 +19,7 @@ en:
       deletion_requested: "%{community} - Account Deletion Requested"
       trusted: Congrats! You're now a "trusted" user on %{community}!
       base_subscriber: Congrats! You're now a %{community} Premium member!
+      cp_plus_renewal_reminder: Your %{community} CP++ membership ends on %{date}
       moderator: "Congrats! You're now a moderator for #%{tag_name}"
       subforem_moderator: "Congrats! You're now a moderator for %{subforem_name}"
       new_follower: just followed you on %{community}

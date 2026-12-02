@@ -3,7 +3,13 @@ module Api
     class MobileAuthController < Api::V0::ApiController
       include Devise::Controllers::Helpers
 
-      skip_before_action :verify_authenticity_token, only: :create
+      skip_before_action :verify_authenticity_token, only: %i[create nonce]
+
+      # GET /api/auth/mobile_nonce: a one-time nonce for the app's Google sign-in request
+      def nonce
+        response.headers["Cache-Control"] = "no-store"
+        render json: { nonce: ::Authentication::MobileNonce.issue }
+      end
 
       GOOGLE_ID_TOKEN_ISSUERS = %w[accounts.google.com https://accounts.google.com].freeze
 
@@ -152,6 +158,12 @@ module Api
 
         if parsed_response["exp"].to_i <= Time.current.to_i
           raise StandardError, 'Token expired'
+        end
+
+        # Tokens from the app carry a one-time nonce: it must be ours and unused (no replay). Older app versions
+        # send none; make it required once they're gone.
+        if parsed_response["nonce"].present? && !::Authentication::MobileNonce.consume(parsed_response["nonce"])
+          raise StandardError, 'Invalid nonce'
         end
 
         verify_google_audience_and_email!(parsed_response)

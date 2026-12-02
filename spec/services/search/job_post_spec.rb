@@ -3,10 +3,10 @@ require "rails_helper"
 RSpec.describe Search::JobPost, type: :service do
   describe "::search_documents" do
     context "when filtering job posts" do
-      it "only returns published and approved job posts", :aggregate_failures do
-        available = create(:job_post, title: "Ruby Developer", published: true, approved: true)
-        create(:job_post, title: "Ruby Intern", published: false, approved: true)
-        create(:job_post, title: "Ruby Lead", published: true, approved: false)
+      it "only returns published (open) job posts", :aggregate_failures do
+        available = create(:job_post, title: "Ruby Developer")
+        create(:job_post, title: "Ruby Intern", status: "draft")
+        create(:job_post, title: "Ruby Lead", status: "pending")
 
         result = described_class.search_documents(term: "Ruby")
         ids = result.map { |r| r[:id] }
@@ -16,8 +16,8 @@ RSpec.describe Search::JobPost, type: :service do
       end
 
       it "returns all available job posts when no term is given" do
-        create_list(:job_post, 3, published: true, approved: true)
-        create(:job_post, published: false, approved: true)
+        create_list(:job_post, 3)
+        create(:job_post, status: "draft")
 
         result = described_class.search_documents
         expect(result.length).to eq(3)
@@ -30,17 +30,16 @@ RSpec.describe Search::JobPost, type: :service do
                title: "SSC Clerk Recruitment",
                description: "Apply for clerk posts",
                organization_name: "Staff Selection Commission",
-               category: "Government",
+               category: "ssc",
                post_type: "online_form",
                location: "Delhi",
-               salary_range: "25000-35000",
-               published: true,
-               approved: true)
+               salary_range: "25000-35000")
       end
 
       it "returns the correct keys" do
         result = described_class.search_documents(term: "SSC")
         expected_keys = %i[
+          status_text
           class_name id title path description organization_name category
           post_type location salary_range published_at
           readable_publish_date published_timestamp
@@ -61,41 +60,38 @@ RSpec.describe Search::JobPost, type: :service do
       it "returns organization_name and category" do
         result = described_class.search_documents(term: "SSC")
         expect(result.first[:organization_name]).to eq("Staff Selection Commission")
-        expect(result.first[:category]).to eq("Government")
+        expect(result.first[:category]).to eq("ssc")
       end
     end
 
     context "when searching by term" do
       it "matches against title", :aggregate_failures do
-        create(:job_post, title: "Railway Board Recruitment", published: true, approved: true)
+        create(:job_post, title: "Railway Board Recruitment")
 
         expect(described_class.search_documents(term: "Railway")).to be_present
         expect(described_class.search_documents(term: "cryptocurrency")).to be_empty
       end
 
       it "matches against description" do
-        create(:job_post, title: "Generic Post", description: "Central government vacancy notification",
-               published: true, approved: true)
+        create(:job_post, title: "Generic Post", description: "Central government vacancy notification")
 
         expect(described_class.search_documents(term: "vacancy")).to be_present
       end
 
       it "matches against organization_name" do
-        create(:job_post, title: "Clerk Post", organization_name: "Reserve Bank of India",
-               published: true, approved: true)
+        create(:job_post, title: "Clerk Post", organization_name: "Reserve Bank of India")
 
         expect(described_class.search_documents(term: "Reserve")).to be_present
       end
 
       it "matches against category" do
-        create(:job_post, title: "Analyst Role", category: "Banking",
-               published: true, approved: true)
+        create(:job_post, title: "Analyst Role", category: "banking")
 
         expect(described_class.search_documents(term: "Banking")).to be_present
       end
 
       it "supports prefix matching" do
-        create(:job_post, title: "Defence Ministry Recruitment", published: true, approved: true)
+        create(:job_post, title: "Defence Ministry Recruitment")
 
         expect(described_class.search_documents(term: "Defen")).to be_present
       end
@@ -103,9 +99,9 @@ RSpec.describe Search::JobPost, type: :service do
 
     context "when sorting" do
       it "uses recent scope by default" do
-        older = create(:job_post, title: "Job Alpha", published: true, approved: true,
+        older = create(:job_post, title: "Job Alpha",
                        position: 2, published_at: 2.days.ago)
-        newer = create(:job_post, title: "Job Beta", published: true, approved: true,
+        newer = create(:job_post, title: "Job Beta",
                        position: 1, published_at: 1.hour.ago)
 
         result = described_class.search_documents(term: "Job")
@@ -115,9 +111,9 @@ RSpec.describe Search::JobPost, type: :service do
       end
 
       it "respects sort_by published_at with sort_direction" do
-        older = create(:job_post, title: "Job Alpha", published: true, approved: true,
+        older = create(:job_post, title: "Job Alpha",
                        published_at: 2.days.ago)
-        newer = create(:job_post, title: "Job Beta", published: true, approved: true,
+        newer = create(:job_post, title: "Job Beta",
                        published_at: 1.hour.ago)
 
         result = described_class.search_documents(term: "Job", sort_by: "published_at", sort_direction: "asc")
@@ -129,7 +125,7 @@ RSpec.describe Search::JobPost, type: :service do
 
     context "when paginating" do
       before do
-        create_list(:job_post, 3, published: true, approved: true)
+        create_list(:job_post, 3)
       end
 
       it "returns no results when out of pagination bounds" do
@@ -150,5 +146,11 @@ RSpec.describe Search::JobPost, type: :service do
         expect(result.length).to eq(3)
       end
     end
+  end
+
+  it "ignores a sort direction other than asc / desc" do
+    create(:job_post)
+
+    expect { described_class.search_documents(sort_by: "published_at", sort_direction: "x; drop") }.not_to raise_error
   end
 end

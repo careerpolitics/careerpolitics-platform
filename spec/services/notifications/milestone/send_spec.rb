@@ -20,7 +20,7 @@ RSpec.describe Notifications::Milestone::Send, type: :service do
 
     it "sends the appropriate level reaction milestone notification" do
       send_milestone_notification_reaction
-      expect(user.notifications.first.action).to include "64"
+      expect(user.notifications.first.action).to include "50"
     end
   end
 
@@ -71,7 +71,7 @@ RSpec.describe Notifications::Milestone::Send, type: :service do
 
     it "sends the appropriate level reaction milestone notification" do
       mock_previous_reaction_milestone_notification
-      expect(user.notifications.last.action).to include "128"
+      expect(user.notifications.last.action).to include "100"
     end
 
     context "when an article is related to an organization" do

@@ -1,0 +1,41 @@
+<%# Used by the jobs and mock test lists. Desktop: filters apply as soon as they change (the Apply button is the no-JavaScript fallback).
+    Phones: the Filter button opens them in a bottom sheet; Apply shows the results. %>
+<script>
+  (function () {
+    var form = document.querySelector('[data-jobs-filter-form]');
+    var sheet = document.getElementById('jobs-filters');
+    var backdrop = document.querySelector('.jobs-sheet-backdrop');
+    var opener = document.querySelector('[data-jobs-filter-open]');
+    if (!form || !sheet) return;
+    var phone = window.matchMedia('(max-width: 767px)');
+    var button = form.querySelector('[data-jobs-filter-submit]');
+
+    var isOpen = false;
+    function setOpen(open, fromHistory) {
+      if (open === isOpen) return;
+      isOpen = open;
+      sheet.classList.toggle('jobs__filters--open', open);
+      if (backdrop) backdrop.hidden = !open;
+      if (opener) opener.setAttribute('aria-expanded', String(open));
+      if (open) { var first = sheet.querySelector('select, input'); if (first) first.focus(); }
+      // Back (the phone's, the app's) closes the sheet instead of leaving the page
+      if (open) history.pushState({ filterSheet: true }, '');
+      else if (!fromHistory && history.state && history.state.filterSheet) history.back();
+      // The Android app turns pull-to-refresh off while the sheet scrolls
+      if (window.AndroidBridge && window.AndroidBridge.sheetStateMessage) {
+        window.AndroidBridge.sheetStateMessage(open ? 'open' : 'closed');
+      }
+    }
+    window.addEventListener('popstate', function () { if (isOpen) setOpen(false, true); });
+    function update() { if (button) button.hidden = !phone.matches; }
+    update();
+    if (phone.addEventListener) phone.addEventListener('change', update);
+
+    form.addEventListener('change', function () { if (!phone.matches) form.submit(); });
+    if (opener) opener.addEventListener('click', function () { setOpen(true); });
+    document.querySelectorAll('[data-jobs-filter-close]').forEach(function (el) {
+      el.addEventListener('click', function () { setOpen(false); });
+    });
+    document.addEventListener('keydown', function (event) { if (event.key === 'Escape') setOpen(false); });
+  })();
+</script>

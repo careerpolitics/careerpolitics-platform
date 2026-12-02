@@ -1,83 +1,8 @@
-<% content_for :title, "Create New Job Post" %>
-<%= javascript_include_tag "enhanceColorPickers", defer: true %>
+<% content_for :title, t("views.job_posts.form.new_title") %>
 
-<div class="crayons-layout crayons-layout--limited-l">
-  <div class="crayons-layout__content">
-    <div style="max-width: 800px; margin: 0 auto; padding: 40px 20px;">
-      <h1 style="font-size: 32px; font-weight: 700; margin-bottom: 30px;">Create New Job Post</h1>
-
-      <%= form_with model: @job_post, url: job_posts_path, local: true, class: "job-post-form" do |form| %>
-        <% if @job_post.errors.any? %>
-          <div class="error-messages" style="background-color: #fee2e2; border: 1px solid #fecaca; border-radius: 6px; padding: 16px; margin-bottom: 24px;">
-            <h3 style="color: #991b1b; margin: 0 0 12px 0; font-size: 16px;">Please fix the following errors:</h3>
-            <ul style="margin: 0; padding-left: 20px; color: #991b1b;">
-              <% @job_post.errors.full_messages.each do |message| %>
-                <li><%= message %></li>
-              <% end %>
-            </ul>
-          </div>
-        <% end %>
-
-        <div class="form-group" style="margin-bottom: 24px;">
-          <%= form.label :title, "Title *", style: "display: block; margin-bottom: 8px; font-weight: 600; color: #374151;" %>
-          <%= form.text_field :title, required: true, style: "width: 100%; padding: 12px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 16px;" %>
-        </div>
-
-
-        <div class="form-group" style="margin-bottom: 24px;">
-          <%= form.label :post_type, "Post Type", style: "display: block; margin-bottom: 8px; font-weight: 600; color: #374151;" %>
-          <%= form.select :post_type, options_for_select([
-            ['Select a type...', ''],
-            ['Result', 'new_update'],
-            ['Admit Card', 'admit_card'],
-            ['Online Form', 'online_form']
-          ], @job_post.post_type), {}, { style: "width: 100%; padding: 12px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 16px;" } %>
-        </div>
-
-        <div class="form-group" style="margin-bottom: 24px;">
-          <%= form.label :organization_name, "Organization", style: "display: block; margin-bottom: 8px; font-weight: 600; color: #374151;" %>
-          <%= form.text_field :organization_name, style: "width: 100%; padding: 12px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 16px;" %>
-        </div>
-
-        <div class="form-group" style="margin-bottom: 24px;">
-          <%= form.label :location, "Location", style: "display: block; margin-bottom: 8px; font-weight: 600; color: #374151;" %>
-          <%= form.text_field :location, style: "width: 100%; padding: 12px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 16px;" %>
-        </div>
-
-        <div class="form-group" style="margin-bottom: 24px;">
-          <%= form.label :deadline_at, "Deadline", style: "display: block; margin-bottom: 8px; font-weight: 600; color: #374151;" %>
-          <%= form.datetime_local_field :deadline_at, style: "width: 100%; padding: 12px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 16px;" %>
-        </div>
-
-        <div class="form-group" style="margin-bottom: 24px;">
-          <%= form.label :employment_type, "Employment Type", style: "display: block; margin-bottom: 8px; font-weight: 600; color: #374151;" %>
-          <%= form.select :employment_type, options_for_select([["Select type...", ""], ["Full time", "full_time"], ["Part time", "part_time"], ["Contract", "contract"], ["Internship", "internship"], ["Temporary", "temporary"]], @job_post.employment_type), {}, { style: "width: 100%; padding: 12px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 16px;" } %>
-        </div>
-
-        <div class="form-group" style="margin-bottom: 24px;">
-          <%= form.label :qualification, "Eligibility / Qualification", style: "display: block; margin-bottom: 8px; font-weight: 600; color: #374151;" %>
-          <%= form.text_area :qualification, rows: 3, style: "width: 100%; padding: 12px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 16px;" %>
-        </div>
-
-        <div class="form-group" style="margin-bottom: 24px;">
-          <%= form.label :link, "Application/External Link *", style: "display: block; margin-bottom: 8px; font-weight: 600; color: #374151;" %>
-          <%= form.text_field :link, required: true, style: "width: 100%; padding: 12px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 16px;", placeholder: "https://example.com/apply or /relative/path" %>
-          <small style="color: #6b7280; font-size: 14px; margin-top: 4px; display: block;">This link will be used when users click on the job post. You can use absolute URLs (https://...) or relative paths (starting with /).</small>
-        </div>
-
-        <div class="form-group" style="margin-bottom: 24px;">
-          <%= form.label :color, "Card Background Color", style: "display: block; margin-bottom: 8px; font-weight: 600; color: #374151;" %>
-          <div class="flex items-center w-100">
-            <%= form.text_field :color, placeholder: "#3b82f6", class: "crayons-textfield", data: { color_picker: "true", label_text: "Card Background Color"} %>
-          </div>
-        </div>
-
-
-        <div class="form-actions" style="display: flex; gap: 12px; margin-top: 32px;">
-          <%= form.submit "Create Job Post", class: "crayons-btn crayons-btn--primary", style: "padding: 12px 24px; font-size: 16px; font-weight: 600;" %>
-          <%= link_to "Cancel", job_posts_path, class: "crayons-btn crayons-btn--secondary", style: "padding: 12px 24px; font-size: 16px;" %>
-        </div>
-      <% end %>
-    </div>
-  </div>
+<div class="job-form-page crayons-card">
+  <h1 class="crayons-title mb-2"><%= t("views.job_posts.form.new_title") %></h1>
+  <p class="color-base-70 mb-6"><%= t("views.job_posts.form.intro") %></p>
+  <%= render "job_posts/form", job_post: @job_post, url: job_posts_path, method: :post,
+                               submit_label: t("views.job_posts.form.submit") %>
 </div>

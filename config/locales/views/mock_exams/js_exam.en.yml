@@ -1,0 +1,113 @@
+en:
+  views:
+    mock_exams:
+      js:
+        exam:
+          loading: Loading your exam…
+          offline_unsaved: You're offline and this test isn't saved on this device yet. Try again when you're back online.
+          try_again: Try again
+          leave: Leave the test
+          section_of: Section %{index} of %{count}
+          waiting:
+            one: "%{count} answer waiting"
+            other: "%{count} answers waiting"
+          sync:
+            saved: Saved
+            saving: Saving…
+            offline: "Offline · %{waiting}"
+            not_saved: "Not saved yet · %{waiting}"
+          time_left: Time left
+          section_time_left: Time left in this section
+          section: Section
+          progress: Progress
+          calculator: Calculator
+          scratchpad: Scratchpad
+          show_hindi: Show in Hindi
+          show_english: Show in English
+          fullscreen: Fullscreen
+          exit_fullscreen: Exit fullscreen
+          submit: Submit
+          next_section: Next section
+          last_section: last section
+          next_section_hint: the next section opens when this one's time is up or you move on
+          dismiss: Dismiss
+          mark_for_review: Mark for review
+          marked_for_review: Marked for review
+          marked: Marked
+          review: Review
+          clear: Clear
+          prev: Prev
+          save_next: Save & Next
+          review_all: Review all
+          close: Close
+          all_questions: All questions
+          question_list: Question list
+          notices:
+            session_ended: Your session has ended. Log in again (in another tab); your answers are kept on this device.
+            offline_submit: You're offline. Your answers are kept on this device; submit again when you're back online.
+            time_up_offline: "Time's up. You're offline: your test is submitted with the answers saved so far."
+            submit_failed: Couldn't submit. Check your connection and try again.
+            next_section_offline: Couldn't reach the server. The next section opens when you're back online.
+          submit_dialog:
+            title: Submit exam?
+            answered: You've answered %{answered} of %{total} questions.
+            marked:
+              one: 1 is marked for review.
+              other: "%{count} are marked for review."
+            unanswered:
+              one: 1 question is still unanswered.
+              other: "%{count} questions are still unanswered."
+            final: You can't change your answers after you submit.
+            cancel: Cancel
+            submitting: Submitting…
+          section_dialog:
+            title: Go to the next section?
+            body: You've answered %{answered} of %{total} in %{section}. You can't come back to this section.
+            stay: Stay
+          fullscreen_prompt:
+            title: Take the test in fullscreen?
+            body: Press Esc anytime to leave fullscreen.
+            enter: Enter fullscreen
+            skip: Skip
+        timer:
+          left:
+            one: 1 minute left
+            other: "%{count} minutes left"
+        palette:
+          heading: All questions
+          questions: Questions
+          section: "Section %{index}: %{name}"
+          question: "Question %{number}: %{status}"
+          question_closed: "Question %{number}: %{status}, section closed"
+          legend: Legend
+          legend_item: "%{status} (%{count})"
+          status:
+            answered: Answered
+            review: Marked for review
+            not_answered: Not answered
+            not_visited: Not visited
+            answered_review: Answered and marked
+        question:
+          number: Q. %{number}
+          position: "%{number} of %{total}"
+          hindi_fallback: Hindi isn't available for this question yet — showing English.
+          correct: Correct answer
+          wrong: Your answer, wrong
+          explanation: Explanation
+          solution_steps: Solution steps
+        calculator:
+          title: Calculator
+          close: Close the calculator
+          memory_clear: Memory clear
+          memory_recall: Memory recall
+          memory_store: Memory store
+          memory_add: Memory add
+          clear_all: Clear all
+          sign: Change sign
+          square_root: Square root
+          square: Square
+        scratchpad:
+          title: Scratchpad
+          clear: Clear
+          close: Close the scratchpad
+          placeholder: Use this space for rough work…

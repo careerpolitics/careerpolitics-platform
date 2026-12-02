@@ -13,12 +13,18 @@ module PushNotifications
       end
 
       def build
+        key = "reactions_#{reaction.reactable_type.underscore}_#{reaction.reactable_id}"
         base_payload(
           title: build_title,
           body: build_body,
           target: build_reaction_target,
           actor: build_actor(reaction.user),
-          action_context: build_action_context
+          action_context: build_action_context,
+          # One notification per reacted post or comment: the first reaction alerts, later ones update it
+          # quietly (milestones alert again, see Notifications::Milestone::Send)
+          group_key: key,
+          silent: notification_type == :reaction_multiple,
+          collapse_key: key
         )
       end
 

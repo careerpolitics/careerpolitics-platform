@@ -1,28 +1,184 @@
 en:
   views:
+    notifications:
+      job:
+        alert: "New job in #%{tag}"
+        alert_no_tag: New job
+        update: "New update: %{stage}"
     job_posts:
+      types:
+        online_form: Online Form
+        admit_card: Admit Card
+        new_update: Result
+        answer_key: Answer Key
+      categories:
+        ssc: SSC
+        banking: Banking
+        railway: Railway
+        upsc: UPSC
+        state_psc: State PSC
+        police: Police
+        defence: Defence
+        teaching: Teaching
+        engineering: Engineering
+        medical: Medical
+        other: Other
+      qualifications:
+        10th: 10th
+        12th: 12th
+        iti: ITI
+        diploma: Diploma
+        graduate: Graduate
+        post_graduate: Post graduate
+        b_ed: B.Ed
+      stages:
+        notification: Notification
+        online_form: Online form
+        admit_card: Admit card
+        exam: Exam
+        answer_key: Answer key
+        result: Result
+        interview: Interview
+        document_verification: Document verification
+        medical: Medical exam
+        final_result: Final result
+        other: Update
+      status:
+        open: Open
+        closes_today: Closes today
+        closes_tomorrow: Closes tomorrow
+        closes_in:
+          one: Closes in %{count} day
+          other: Closes in %{count} days
+        closed: Closed
+        exam_on: "Exam %{date}"
+        out: Out now
+        stage_now: "%{stage}"
+        new: New
       index:
-        organization: Organization
-        vacancies: Total Posts
-        salary: Salary
-        qualification: Qualification
-        exam_date: Exam Date
-        last_date: Last Date
-      show:
-        breadcrumb_home: Home
-        breadcrumb_jobs: Jobs
-        posted_by: "Posted by %{name}"
-        deadline: "Deadline: %{date}"
-        organization: Organization
-        location: Location
-        employment_type: Employment type
-        vacancies: Vacancies
-        salary_range: Salary range
+        meta_title: "Government Jobs, Admit Cards and Results %{year} - %{community}"
+        meta_description: "Latest government jobs, online forms, admit cards and results for %{year} across India: UPSC, SSC, Banking, Railway, Police, Teaching and state jobs, with last dates and eligibility."
+        heading: Jobs
+        lead: Government jobs, admit cards and results, updated daily.
+        search_placeholder: "Search jobs, e.g. SSC, bank, teacher"
+        search: Search
+        all: All
+        filters: Filters
         category: Category
-        eligibility: Eligibility
+        any_category: All categories
+        state: State
+        any_state: All states
+        qualification: Qualification
+        any_qualification: Any qualification
+        closing_soon: Closing soon
+        show_closed: Include closed
+        apply: Show results
+        close: Close
+        remove_filter: "Remove filter: %{filter}"
+        clear: Clear filters
+        featured: Featured
+        latest: Latest
+        results:
+          one: "%{count} post"
+          other: "%{count} posts"
+        empty_title: No jobs match these filters
+        empty_text: Try another category or state, or clear the filters.
+        closing_widget: Closing soon
+        days_short: "%{count}d"
+        suggest: Suggest a job post
+        follow: "Follow #%{tag}"
+        follow_hint: "Get new jobs and posts in #%{tag}"
+        posts: posts
+        last_date: Last date
+        exam: Exam
+      reading_list:
+        title: Jobs
+      card:
+        save: Save
+        saved: Saved
+        save_hint: Save to get admit card and result updates
+        sign_in_to_save: Log in to save jobs
+      show:
+        posted: "Posted %{date}"
+        updated: "Updated %{date}"
+        vacancies: Vacancies
+        qualification: Qualification
+        age_limit: Age limit
+        age_range: "%{min}–%{max} years"
+        application_fee: Application fee
+        salary: Salary
+        location: Location
+        department: Department
         important_dates: Important dates
-        application_link: Application Link
-        source: Source
-        related_jobs: Related Jobs
+        in_days:
+          one: in %{count} day
+          other: in %{count} days
+        last_date: Last date to apply
+        exam_date: Exam date
+        about: About this post
+        eligibility: Eligibility
+        official_links: Official links
+        apply_online: Apply online
+        download_admit_card: Download admit card
+        check_result: Check result
+        view_answer_key: View answer key
+        notification_pdf: Official notification (PDF)
+        notification_mirror: Copy of the notification (if the official site is down)
+        pdf_copy: Copy of the PDF
+        official_website: Official website
+        full_article: "Full article: syllabus, exam pattern and more"
+        source: "Source: %{name}"
+        related_jobs: Related jobs
+        timeline: Timeline
+        timeline_notice: Notification published
+        timeline_current: Latest
+        closed_save_hint: Applications are closed. Bookmark it to hear about the next stage.
+        earlier_stages:
+          one: Show %{count} earlier stage
+          other: Show %{count} earlier stages
+        view: View
+        practice: Practice for this exam
+        share_copy: Copy link
+        share_copied: Copied to clipboard
+        share_x: Share to X
+        share_linkedin: Share to LinkedIn
+        share_whatsapp: Share to WhatsApp
+        share_facebook: Share to Facebook
+        share_via: Share via…
+        mock_questions: "%{count} questions"
+        share: Share
+        link_copied: Link copied
+        closed_notice: Applications for this post are closed.
+        not_published_notice: This post isn't public yet (%{status}).
+        days_left:
+          one: "%{count} day left"
+          other: "%{count} days left"
         edit: Edit
-        back: Back to Job Posts
+      form:
+        new_title: Suggest a job post
+        edit_title: Edit job post
+        intro: Posts are reviewed by an admin before they appear.
+        submit: Submit for review
+        save: Save changes
+        cancel: Cancel
+        submitted: Job post submitted. It will appear once an admin has reviewed it.
+        updated: Job post updated. Changes are reviewed before they appear.
+        errors: Please fix the following
+        title: Title
+        post_type: Type
+        organization: Organization
+        department: Department (optional)
+        category: Category
+        state: State
+        location: Location (optional)
+        deadline: Last date to apply
+        exam_date: Exam date
+        qualification_levels: Qualification
+        qualification_details: Eligibility details (optional)
+        vacancies: Vacancies
+        description: Details
+        apply_url: Apply online URL
+        notification_url: Notification PDF URL
+        official_website: Official website
+        link: Companion article on this site (optional)
+        choose: Choose…

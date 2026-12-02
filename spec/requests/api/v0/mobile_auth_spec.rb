@@ -158,6 +158,30 @@ RSpec.describe "Api::V0::MobileAuth", type: :request do
         post "/api/auth/mobile_exchange", params: { provider: "google_oauth2", id_token: id_token }
       end
 
+      describe "nonce" do
+        before { allow(Rails).to receive(:cache).and_return(ActiveSupport::Cache::MemoryStore.new) }
+
+        it "accepts a nonce issued here once, and refuses the same token again" do
+          get "/api/auth/mobile_nonce"
+          nonce = response.parsed_body["nonce"]
+          stub_id_tokeninfo(id_token_claims.merge("nonce" => nonce))
+
+          exchange_id_token
+          expect(response).to have_http_status(:ok)
+
+          exchange_id_token
+          expect(response).to have_http_status(:unauthorized)
+        end
+
+        it "refuses a nonce that wasn't issued here" do
+          stub_id_tokeninfo(id_token_claims.merge("nonce" => "made-up"))
+
+          exchange_id_token
+
+          expect(response).to have_http_status(:unauthorized)
+        end
+      end
+
       context "with a valid ID token intended for Forem" do
         before { stub_id_tokeninfo(id_token_claims) }
 

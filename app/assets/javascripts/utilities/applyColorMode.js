@@ -18,6 +18,19 @@ function darkColorModeEnabled(bodyClass) {
   return bodyClass.includes('dark-theme');
 }
 
+// The user's setting rather than its result: 'system' must stay 'system' (the result changes with the device).
+function colorModePreference(bodyClass) {
+  if (!bodyClass) {
+    return 'light';
+  }
+
+  if (bodyClass.includes('system-theme')) {
+    return 'system';
+  }
+
+  return bodyClass.includes('dark-theme') ? 'dark' : 'light';
+}
+
 function applyColorMode(bodyClass) {
   var isDark = darkColorModeEnabled(bodyClass);
   var styleSource = document.getElementById(
@@ -38,11 +51,19 @@ function applyColorMode(bodyClass) {
       JSON.stringify({
         action: 'update_color_mode',
         value: isDark ? 'dark' : 'light',
+        // Native apps follow the setting itself, so their own UI matches before the next page loads
+        preference: colorModePreference(bodyClass),
       }),
     );
   }
 
   return isDark;
+}
+
+// Signed-out visitors have no theme setting: follow the device, like the "system" setting.
+function applySignedOutColorMode() {
+  document.body.classList.add('system-theme');
+  return applyColorMode(document.body.className);
 }
 
 function watchColorModeChanges() {
@@ -66,6 +87,8 @@ function watchColorModeChanges() {
 
 if (typeof globalThis !== 'undefined') {
   globalThis.darkColorModeEnabled = darkColorModeEnabled; // eslint-disable-line no-undef
+  globalThis.colorModePreference = colorModePreference; // eslint-disable-line no-undef
   globalThis.applyColorMode = applyColorMode; // eslint-disable-line no-undef
+  globalThis.applySignedOutColorMode = applySignedOutColorMode; // eslint-disable-line no-undef
   globalThis.watchColorModeChanges = watchColorModeChanges; // eslint-disable-line no-undef
 }

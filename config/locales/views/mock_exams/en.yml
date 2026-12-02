@@ -1,0 +1,120 @@
+en:
+  views:
+    mock_exams:
+      minutes:
+        one: "%{count} min"
+        other: "%{count} min"
+      questions:
+        one: "%{count} question"
+        other: "%{count} questions"
+      free_left:
+        zero: No free tests left today
+        one: 1 free test left today
+        other: "%{count} free tests left today"
+      unlimited_cta: Unlimited with CP++
+      difficulty:
+        easy: Easy
+        medium: Medium
+        hard: Hard
+        mixed: Mixed
+      index:
+        meta_title: "Free mock tests for SSC, UPSC, Banking, Railway exams - %{community}"
+        meta_description: Full-length mock tests with negative marking, solutions, Hindi and English, percentile and rank.
+        heading: Mock tests
+        tabs:
+          for_you: For you
+          all: All
+          attempted: Attempted
+          in_progress: In progress
+        filters: Filter
+        exam: Exam
+        any_exam: All exams
+        difficulty: Difficulty
+        any_difficulty: Any difficulty
+        fresh: Not attempted yet
+        apply: Show results
+        clear: Clear
+        close: Close
+        remove_filter: "Remove filter: %{filter}"
+        follow: "Follow #%{tag}"
+        follow_hint: "Follow #%{tag} for new tests, posts and jobs."
+        for_you_hint: Tests for the tags you follow.
+        count:
+          one: "%{count} test"
+          other: "%{count} tests"
+        empty: No tests here yet.
+        empty_for_you: No tests for the tags you follow yet.
+        see_all: See all tests
+        resume: "Continue %{title}"
+        resume_hint: "%{answered} of %{total} answered · the timer is running"
+        left: "%{time} left"
+        sets:
+          one: "%{count} set"
+          other: "%{count} sets"
+        taken:
+          one: "%{count} taken"
+          other: "%{count} taken"
+        best: "Best %{score}/%{max}"
+        in_progress: In progress
+        progress_title: Your progress
+        progress_text: Scores, accuracy by section and your streak.
+        progress_link: Open your dashboard
+        sign_in_title: Track your progress
+        sign_in_text: Log in to take tests, resume on any device and see your rank.
+        sign_in: Log in
+      show:
+        meta_description: "%{title}: %{questions}, %{duration}, %{marking} marking. Free mock test with solutions, percentile and rank."
+        full_test: Full-length test
+        attempts:
+          one: "%{count} attempt"
+          other: "%{count} attempts"
+        questions: Questions
+        duration: Duration
+        timed_sections: Timed sections
+        marking: Marking
+        marking_value: "%{marking} per question"
+        difficulty: Difficulty
+        tools: Tools
+        calculator: Calculator
+        scratchpad: Scratchpad
+        sections: Sections and syllabus
+        section: Section
+        topics: Topics
+        section_time: Time
+        sets: Sets
+        set_best: "Your best %{score}/%{max} · %{percentile}th percentile"
+        set_running: "In progress"
+        set_new: Not attempted
+        start_set: Start
+        retake: Retake
+        retake_hint: A retake doesn't count for the leaderboard.
+        others: How others did
+        average: Average
+        top_score: Top score
+        median: Median
+        finish_rate: Finish the test
+        leaderboard: Leaderboard
+        leaderboard_hint: First attempts only.
+        you: You
+        recruitments: Recruitments for this exam
+        faq: Questions
+        start: Start test
+        resume: Resume · %{time} left
+        resume_notice: "You have this test in progress: %{answered} of %{total} answered."
+        sign_in_to_start: Log in to start
+        no_sets: The first set is being prepared. Follow the tag to hear when it's ready.
+        limit_reached: You've used today's 2 free tests.
+        limit_reached_cta: Get unlimited tests with CP++
+        share: Share
+        share_copied: Link copied
+      faq:
+        negative_q: Is there negative marking?
+        negative_yes: "Yes: %{marking} for each right / wrong answer, as in the real exam. A skipped question scores 0."
+        negative_no: No. A wrong answer scores 0, the same as a skipped one.
+        pause_q: Can I pause the test?
+        pause_a: The timer keeps running, but every answer is saved as you go (even offline), and you can resume on any device until the time is up.
+        timing_q: How is the test timed?
+        timing_one: "One timer for the whole test: %{duration}. It's submitted automatically when the time is up."
+        timing_sections: Each section has its own time, as in the real exam. When a section's time is up the next one starts, and you can't go back.
+        hindi_q: Is it available in Hindi?
+        hindi_a: Yes, you can switch each question between English and Hindi.

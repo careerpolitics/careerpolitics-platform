@@ -5,6 +5,7 @@ FactoryBot.define do
     status { :in_progress }
     started_at { Time.current }
     expires_at { Time.current + 30.minutes }
+    ranked { true }
 
     trait :submitted do
       status { :submitted }

@@ -1,0 +1,94 @@
+en:
+  views:
+    mock_exams:
+      js:
+        results:
+          loading: Loading results…
+          not_available: Results not available.
+          heading: Results
+          review_all: Review all questions
+          back_to_results: Back to results
+          back_to_test: Back to the test
+          all_mock_tests: All mock tests
+          showing: "%{shown} of %{total} questions"
+          filter_section: Section
+          filter_status: Answers
+          all_sections: All sections
+          status:
+            all: All
+            correct: Correct
+            incorrect: Incorrect
+            unanswered: Unanswered
+          no_match: No questions match the current filter.
+          stats:
+            accuracy: Accuracy
+            correct: Correct
+            incorrect: Incorrect
+            unanswered: Unanswered
+            percentile: Percentile
+            rank: Rank
+            avg_time: Avg time per question
+            questions: Questions
+          seconds:
+            one: "%{count}s"
+            other: "%{count}s"
+          sections: Sections
+          section:
+            correct:
+              one: "%{count} correct"
+              other: "%{count} correct"
+            wrong:
+              one: "%{count} wrong"
+              other: "%{count} wrong"
+            unanswered:
+              one: "%{count} unanswered"
+              other: "%{count} unanswered"
+            points:
+              one: "%{count} pt"
+              other: "%{count} pts"
+          compare:
+            performance: Your performance
+            better_than: "Better than %{percent}% of aspirants"
+            rank: "Rank #%{rank} out of %{total} attempts"
+            distribution: Score distribution
+            low: Low
+            high: High
+            your_score: "Your score:"
+            section_comparison: Section comparison
+            above_average: "%{score} (above average)"
+            below_average: "%{score} (below average)"
+            you: You
+            avg: Avg
+            difficulty_breakdown: Difficulty breakdown
+            difficulty:
+              easy: Easy
+              medium: Medium
+              hard: Hard
+            difficulty_detail: "You: %{you}% | Avg: %{avg}%"
+            time_analysis: Time analysis
+            your_avg: Your avg per question
+            community_avg: Community avg
+            seconds: "%{seconds}s"
+            faster: "You're %{seconds}s faster than average per question"
+            slower: "You're %{seconds}s slower than average per question"
+          leaderboard:
+            loading: Loading leaderboard…
+            heading: Leaderboard
+            set_filter: Set
+            all_sets: All sets
+            set: "Set %{number}"
+            random: Random
+            filters:
+              all: All time
+              month: This month
+              week: This week
+            empty: No attempts yet for this period.
+            columns:
+              name: Name
+              set: Set
+              score: Score
+              accuracy: Accuracy
+              time: Time
+            you: (you)
+            rank: "Rank %{rank}"
+            time: "%{minutes}m %{seconds}s"

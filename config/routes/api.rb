@@ -3,6 +3,7 @@ resources :badge_achievements, only: %i[index show create destroy]
 
 namespace :admin do
   resources :users, only: [:create]
+  resources :job_posts, only: [:create]
 end
 
 resources :articles, only: %i[index show create update] do

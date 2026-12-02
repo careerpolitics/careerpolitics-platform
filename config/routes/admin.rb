@@ -165,10 +165,16 @@ namespace :admin do
         post :add_owner
       end
     end
-    resources :job_posts, only: %i[index show edit update destroy] do
+    resources :job_posts, only: %i[index show new create edit update destroy] do
       member do
         post :approve
+        post :duplicate
       end
+      collection do
+        post :bulk
+      end
+      # Stages of the recruitment (admit card, result…)
+      resources :updates, only: %i[create destroy], controller: "job_post_updates"
     end
     resources :tags, only: %i[index new create update edit] do
       resource :moderator, only: %i[create destroy], module: "tags"
@@ -207,6 +213,9 @@ namespace :admin do
         post :regenerate_section
         get :review_set
         get :diagnostics
+        match :import_questions, via: %i[get post]
+        post :commit_import
+        get :question_template
         post :publish_set
         post :unpublish_set
         delete :destroy_set

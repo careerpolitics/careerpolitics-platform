@@ -66,6 +66,7 @@ RSpec.describe Device do
                                        "count" => "3",
                                        "title" => "Title",
                                        "body" => "Body",
+                                       "recipient_id" => user.id.to_s,
                                        )
       end
     end

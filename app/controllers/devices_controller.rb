@@ -14,7 +14,7 @@ class DevicesController < ApplicationController
   rescue_from ActiveRecord::ActiveRecordError, ArgumentError do |exc|
     Rails.logger.error "DevicesController Error: #{exc.class.name}: #{exc.message}"
     Rails.logger.error exc.backtrace
-    render json: { error: exc.message, status: 422 }, status: :unprocessable_entity
+    render json: { error: "Couldn't register this device", status: 422 }, status: :unprocessable_entity
   end
 
   def create

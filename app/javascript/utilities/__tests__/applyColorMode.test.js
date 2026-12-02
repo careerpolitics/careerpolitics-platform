@@ -1,6 +1,6 @@
 import '../../../assets/javascripts/utilities/applyColorMode';
 
-/* global globalThis applyColorMode darkColorModeEnabled watchColorModeChanges */
+/* global globalThis applyColorMode applySignedOutColorMode colorModePreference darkColorModeEnabled watchColorModeChanges */
 
 function mockPrefersDark(matches) {
   const listeners = [];
@@ -34,8 +34,34 @@ describe('applyColorMode', () => {
 
   afterAll(() => {
     delete globalThis.applyColorMode;
+    delete globalThis.applySignedOutColorMode;
+    delete globalThis.colorModePreference;
     delete globalThis.darkColorModeEnabled;
     delete globalThis.watchColorModeChanges;
+  });
+
+  describe('colorModePreference', () => {
+    it('reports the setting, not its result', () => {
+      expect(colorModePreference('system-theme dark-theme ten-x-hacker-theme')).toBe('system');
+      expect(colorModePreference('dark-theme ten-x-hacker-theme')).toBe('dark');
+      expect(colorModePreference('light-theme default-header')).toBe('light');
+      expect(colorModePreference('')).toBe('light');
+    });
+  });
+
+  describe('applySignedOutColorMode', () => {
+    it('follows the device and tells the app the preference is system', () => {
+      const postMessage = jest.fn();
+      window.ReactNativeWebView = { postMessage };
+      mockPrefersDark(true);
+
+      expect(applySignedOutColorMode()).toBe(true);
+      expect(document.body.classList.contains('system-theme')).toBe(true);
+      expect(document.body.classList.contains('dark-theme')).toBe(true);
+      expect(postMessage).toHaveBeenLastCalledWith(
+        JSON.stringify({ action: 'update_color_mode', value: 'dark', preference: 'system' }),
+      );
+    });
   });
 
   describe('darkColorModeEnabled', () => {
@@ -97,6 +123,16 @@ describe('applyColorMode', () => {
       );
     });
 
+    it('sends an explicit dark choice as the preference', () => {
+      const postMessage = jest.fn();
+      window.ReactNativeWebView = { postMessage };
+
+      applyColorMode('dark-theme ten-x-hacker-theme');
+      expect(postMessage).toHaveBeenLastCalledWith(
+        JSON.stringify({ action: 'update_color_mode', value: 'dark', preference: 'dark' }),
+      );
+    });
+
     it('leaves an explicit dark choice untouched when the OS prefers light', () => {
       expect(applyColorMode('dark-theme ten-x-hacker-theme')).toBe(true);
       expect(document.body.classList.contains('dark-theme')).toBe(true);
@@ -122,13 +158,13 @@ describe('applyColorMode', () => {
       mockPrefersDark(true);
       applyColorMode('system-theme');
       expect(postMessage).toHaveBeenLastCalledWith(
-        JSON.stringify({ action: 'update_color_mode', value: 'dark' }),
+        JSON.stringify({ action: 'update_color_mode', value: 'dark', preference: 'system' }),
       );
 
       mockPrefersDark(false);
       applyColorMode('system-theme');
       expect(postMessage).toHaveBeenLastCalledWith(
-        JSON.stringify({ action: 'update_color_mode', value: 'light' }),
+        JSON.stringify({ action: 'update_color_mode', value: 'light', preference: 'system' }),
       );
     });
   });
@@ -145,7 +181,7 @@ describe('applyColorMode', () => {
 
       expect(document.body.classList.contains('dark-theme')).toBe(false);
       expect(postMessage).toHaveBeenLastCalledWith(
-        JSON.stringify({ action: 'update_color_mode', value: 'light' }),
+        JSON.stringify({ action: 'update_color_mode', value: 'light', preference: 'system' }),
       );
 
       mockPrefersDark(true);
@@ -156,7 +192,7 @@ describe('applyColorMode', () => {
         '--base: dark;',
       );
       expect(postMessage).toHaveBeenLastCalledWith(
-        JSON.stringify({ action: 'update_color_mode', value: 'dark' }),
+        JSON.stringify({ action: 'update_color_mode', value: 'dark', preference: 'system' }),
       );
     });
 

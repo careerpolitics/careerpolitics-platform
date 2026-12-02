@@ -35,7 +35,7 @@ class JobPostPolicy < ApplicationPolicy
   private
 
   def user_author?
-    record.user_id == user.id
+    user.present? && record.user_id == user.id
   end
 end
 

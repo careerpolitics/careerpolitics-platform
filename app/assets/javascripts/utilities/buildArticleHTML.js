@@ -42,11 +42,12 @@ function buildArticleHTML(article, currentUserId = null) {
     if (article.organization_name) jobMeta.push(article.organization_name);
     if (article.location) jobMeta.push(article.location);
     if (article.salary_range) jobMeta.push(article.salary_range);
-    var jobMetaHTML = jobMeta.length > 0 ? `<p class="crayons-story__tertiary fs-xs mt-1">${jobMeta.join(' · ')}</p>` : '';
+    // Job posts are user-suggested: escape every field
+    var jobMetaHTML = jobMeta.length > 0 ? `<p class="crayons-story__tertiary fs-xs mt-1">${filterXSS(jobMeta.join(' · '))}</p>` : '';
     var jobBadge = '';
     if (article.post_type) {
-      var badgeLabels = { new_update: 'New Update', admit_card: 'Admit Card', online_form: 'Online Form' };
-      jobBadge = `<span class="crayons-tag crayons-tag--filled" style="--tag-bg:#e0e7ff;--tag-prefix:#3730a3;font-size:0.7rem">${badgeLabels[article.post_type] || article.post_type}</span>`;
+      var badgeLabels = { new_update: 'Result', admit_card: 'Admit Card', online_form: 'Online Form', answer_key: 'Answer Key' };
+      jobBadge = `<span class="crayons-tag crayons-tag--filled" style="--tag-bg:#e0e7ff;--tag-prefix:#3730a3;font-size:0.7rem">${filterXSS(badgeLabels[article.post_type] || article.post_type)}</span>`;
     }
     return `<article class="crayons-story">
       <div class="crayons-story__body flex items-start gap-2">
@@ -61,8 +62,8 @@ function buildArticleHTML(article, currentUserId = null) {
             ${jobBadge}
           </div>
           ${jobMetaHTML}
-          ${article.description ? `<div class="truncate-at-3 mt-1 fs-s color-secondary">${article.description}</div>` : ''}
-          ${article.readable_publish_date ? `<span class="fs-xs color-secondary mt-1">${article.readable_publish_date}</span>` : ''}
+          ${article.description ? `<div class="truncate-at-3 mt-1 fs-s color-secondary">${filterXSS(article.description)}</div>` : ''}
+          ${article.readable_publish_date ? `<span class="fs-xs color-secondary mt-1">${filterXSS(article.readable_publish_date)}</span>` : ''}
         </div>
       </div>
     </article>`;

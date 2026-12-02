@@ -29,12 +29,10 @@ module MockExams
 
     private
 
+    # In the database, not by loading every score
     def calculate_median
-      scores = @attempts.order(:total_score).pluck(:total_score)
-      return 0 if scores.empty?
-
-      mid = scores.length / 2
-      scores.length.odd? ? scores[mid] : ((scores[mid - 1] + scores[mid]) / 2.0).round(2)
+      median = @attempts.pick(Arel.sql("percentile_cont(0.5) WITHIN GROUP (ORDER BY total_score)"))
+      median ? median.to_f.round(2) : 0
     end
 
     def build_score_histogram

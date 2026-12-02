@@ -1,134 +1,66 @@
-<header class="mb-4">
-  <h1 class="crayons-title mb-0">Edit Job Post</h1>
+<header class="mb-4 flex items-center gap-4">
+  <%= link_to "← Jobs", admin_job_posts_path, class: "crayons-btn crayons-btn--secondary crayons-btn--s" %>
+  <h1 class="crayons-title mb-0">Edit job post</h1>
+  <span class="c-indicator"><%= @job_post.status.humanize %></span>
+  <span class="flex-1"></span>
+  <%= link_to "View page", job_post_path(@job_post), class: "crayons-btn crayons-btn--ghost crayons-btn--s", target: "_blank", rel: "noopener" %>
+  <%= link_to "Duplicate", duplicate_admin_job_post_path(@job_post), data: { method: :post }, class: "crayons-btn crayons-btn--ghost crayons-btn--s" %>
+  <%= link_to "Delete", admin_job_post_path(@job_post), data: { method: :delete, confirm: "Delete this job post?" }, class: "crayons-btn crayons-btn--danger crayons-btn--s" %>
 </header>
 
-<div class="crayons-card p-6">
-  <%= form_with model: @job_post, url: admin_job_post_path(@job_post.id), local: true do |form| %>
-    <% if @job_post.errors.any? %>
-      <div class="crayons-notice crayons-notice--danger mb-4">
-        <h3>Please fix the following errors:</h3>
-        <ul>
-          <% @job_post.errors.full_messages.each do |message| %>
-            <li><%= message %></li>
+<%# One post per recruitment: its stages are added here as they're announced (outside the main form) %>
+<section class="crayons-card p-6 mb-4" id="stages">
+  <h2 class="crayons-subtitle-1">
+    Stages
+    <small class="color-secondary fw-normal">· <%= pluralize(@job_post.saved_jobs.count, "person", plural: "people") %> saved this job</small>
+  </h2>
+  <% current = @job_post.current_update %>
+  <% if @job_post.updates.any? %>
+    <div class="table-responsive mt-3">
+      <table class="crayons-table">
+        <thead><tr><th>Stage</th><th>Title</th><th>Date</th><th>Link</th><th></th></tr></thead>
+        <tbody>
+          <% @job_post.updates.each do |update| %>
+            <tr>
+              <td>
+                <%= job_post_stage_label(update.kind) %>
+                <% if update == current %><span class="c-indicator c-indicator--info">current</span><% end %>
+              </td>
+              <td><%= update.display_title %><% if update.notes.present? %><br><small class="color-secondary"><%= update.notes.truncate(80) %></small><% end %></td>
+              <td><%= update.event_date ? l(update.event_date, format: :long) : "—" %></td>
+              <td><% if update.url.present? %><%= link_to(update.pdf? ? "PDF" : "Link", update.url, class: "c-link", target: "_blank", rel: "noopener") %><% else %>—<% end %></td>
+              <td>
+                <%= link_to "Remove", admin_job_post_update_path(@job_post, update), data: { method: :delete, confirm: "Remove this stage?" },
+                                                                                   class: "crayons-btn crayons-btn--s crayons-btn--ghost" %>
+              </td>
+            </tr>
           <% end %>
-        </ul>
-      </div>
-    <% end %>
-
-    <div class="form-group mb-4">
-      <%= form.label :title, "Title *", class: "crayons-field__label" %>
-      <%= form.text_field :title, required: true, class: "crayons-textfield" %>
+        </tbody>
+      </table>
     </div>
+  <% else %>
+    <p class="color-secondary mt-2">No stages yet: the post shows its notice and last date. Add the admit card, exam, results… here as they're announced.</p>
+  <% end %>
 
-    <div class="form-group mb-4">
-      <%= form.label :post_type, "Post Type", class: "crayons-field__label" %>
-      <%= form.select :post_type, options_for_select([
-        ['Select a type...', ''],
-        ['Result', 'new_update'],
-        ['Admit Card', 'admit_card'],
-        ['Online Form', 'online_form']
-      ], @job_post.post_type), {}, { class: "crayons-select" } %>
+  <%= form_with model: JobPostUpdate.new, url: admin_job_post_updates_path(@job_post), method: :post, local: true, class: "grid gap-3 mt-4" do |form| %>
+    <div class="grid gap-3 m:grid-cols-3">
+      <%= form.select :kind, JobPostUpdate::KINDS.map { |kind| [job_post_stage_label(kind), kind] },
+                      { selected: "admit_card" }, class: "crayons-select", aria: { label: "Stage" } %>
+      <%= form.text_field :title, class: "crayons-textfield", placeholder: "Title (optional), e.g. Mains admit card" %>
+      <%= form.date_field :event_date, class: "crayons-textfield", aria: { label: "Date" } %>
     </div>
-
-    <div class="form-group mb-4">
-      <%= form.label :link, "Link *", class: "crayons-field__label" %>
-      <%= form.text_field :link, required: true, class: "crayons-textfield", placeholder: "https://example.com/apply or /relative/path" %>
-      <small class="color-secondary">You can use absolute URLs (https://...) or relative paths (starting with /).</small>
-    </div>
-
-    <div class="form-group mb-4">
-      <%= form.label :color, "Card Background Color (Hex code)", class: "crayons-field__label" %>
-      <%= form.text_field :color, placeholder: "#3b82f6", class: "crayons-textfield" %>
-    </div>
-
-    <div class="form-group mb-4">
-      <%= form.label :organization_name, "Organization", class: "crayons-field__label" %>
-      <%= form.text_field :organization_name, class: "crayons-textfield" %>
-    </div>
-
-    <div class="form-group mb-4">
-      <%= form.label :location, "Location", class: "crayons-field__label" %>
-      <%= form.text_field :location, class: "crayons-textfield" %>
-    </div>
-
-    <div class="form-group mb-4">
-      <%= form.label :deadline_at, "Deadline", class: "crayons-field__label" %>
-      <%= form.datetime_local_field :deadline_at, class: "crayons-textfield" %>
-    </div>
-
-    <div class="form-group mb-4">
-      <%= form.label :employment_type, "Employment Type", class: "crayons-field__label" %>
-      <%= form.select :employment_type, options_for_select([
-        ["Select type...", ""],
-        ["Full time", "full_time"],
-        ["Part time", "part_time"],
-        ["Contract", "contract"],
-        ["Internship", "internship"],
-        ["Temporary", "temporary"]
-      ], @job_post.employment_type), {}, { class: "crayons-select" } %>
-    </div>
-
-    <div class="form-group mb-4">
-      <%= form.label :salary_range, "Salary Range", class: "crayons-field__label" %>
-      <%= form.text_field :salary_range, class: "crayons-textfield" %>
-    </div>
-
-    <div class="form-group mb-4">
-      <%= form.label :vacancies, "Vacancies", class: "crayons-field__label" %>
-      <%= form.number_field :vacancies, min: 1, class: "crayons-textfield" %>
-    </div>
-
-    <div class="form-group mb-4">
-      <%= form.label :qualification, "Eligibility / Qualification", class: "crayons-field__label" %>
-      <%= form.text_area :qualification, class: "crayons-textfield", rows: 3 %>
-    </div>
-
-    <div class="form-group mb-4">
-      <%= form.label :important_dates, "Important Dates", class: "crayons-field__label" %>
-      <%= form.text_area :important_dates, class: "crayons-textfield", rows: 3 %>
-    </div>
-
-    <div class="form-group mb-4">
-      <%= form.label :source_name, "Source Name", class: "crayons-field__label" %>
-      <%= form.text_field :source_name, class: "crayons-textfield" %>
-    </div>
-
-    <div class="form-group mb-4">
-      <%= form.label :source_url, "Source URL", class: "crayons-field__label" %>
-      <%= form.url_field :source_url, class: "crayons-textfield" %>
-    </div>
-
-    <div class="form-group mb-4">
-      <%= form.label :position, "Priority Position (lower numbers appear first)", class: "crayons-field__label" %>
-      <%= form.number_field :position, min: 0, class: "crayons-textfield" %>
-      <small class="color-secondary">Lower numbers appear first in listings.</small>
-    </div>
-
-    <div class="form-group mb-4">
-      <%= form.label :featured, class: "crayons-field__label" do %>
-        <%= form.check_box :featured, class: "crayons-checkbox" %>
-        Featured (shows in top cards)
-      <% end %>
-    </div>
-
-    <div class="form-group mb-4">
-      <%= form.label :published, class: "crayons-field__label" do %>
-        <%= form.check_box :published, class: "crayons-checkbox" %>
-        Published
-      <% end %>
-    </div>
-
-    <div class="form-group mb-4">
-      <%= form.label :approved, class: "crayons-field__label" do %>
-        <%= form.check_box :approved, class: "crayons-checkbox" %>
-        Approved
-      <% end %>
-    </div>
-
-    <div class="form-actions flex gap-2">
-      <%= form.submit "Update Job Post", class: "crayons-btn crayons-btn--primary" %>
-      <%= link_to "Cancel", admin_job_posts_path, class: "crayons-btn crayons-btn--secondary" %>
+    <%= form.url_field :url, class: "crayons-textfield", placeholder: "Official link or PDF (https://…)" %>
+    <label class="crayons-field__label" for="job_post_update_pdf_mirror">Copy of the PDF (optional; shown if the official site is down)</label>
+    <%= form.file_field :pdf_mirror, accept: "application/pdf", class: "crayons-textfield" %>
+    <%= form.text_area :notes, rows: 2, class: "crayons-textfield", placeholder: "Notes (optional)" %>
+    <div class="flex gap-3 items-center">
+      <%= form.submit "Add stage & notify savers", class: "crayons-btn" %>
+      <span class="color-secondary fs-s">
+        The date is the one that matters: the last date, exam date or result date. The post's stage chip becomes this
+        stage, it stays listed until the stage is over, and everyone who saved it gets a push.
+      </span>
     </div>
   <% end %>
-</div>
+</section>
 
+<%= render "form", job_post: @job_post, url: admin_job_post_path(@job_post), method: :patch %>

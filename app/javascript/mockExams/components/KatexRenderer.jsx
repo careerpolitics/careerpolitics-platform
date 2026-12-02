@@ -78,7 +78,7 @@ export function KatexText({ text }) {
   }
 
   return (
-    <span ref={ref} style={{ whiteSpace: 'pre-wrap' }}>
+    <span ref={ref} class="mock-katex">
       {text}
     </span>
   );

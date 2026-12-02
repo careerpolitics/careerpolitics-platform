@@ -1,12 +1,11 @@
 import { h } from 'preact';
 import { useState, useEffect } from 'preact/hooks';
 import { request } from '@utilities/http';
+import { locale } from '@utilities/locale';
 
-const TIME_FILTERS = [
-  { key: 'all', label: 'All Time' },
-  { key: 'month', label: 'This Month' },
-  { key: 'week', label: 'This Week' },
-];
+const t = (key, params) => locale(`views.mock_exams.js.results.leaderboard.${key}`, params);
+
+const TIME_FILTERS = ['all', 'month', 'week'];
 
 export function ExamLeaderboard({ slug, currentUserId, currentAttemptId, sets }) {
   const [entries, setEntries] = useState([]);
@@ -30,7 +29,7 @@ export function ExamLeaderboard({ slug, currentUserId, currentAttemptId, sets })
   if (loading) {
     return (
       <div class="crayons-card p-6 flex justify-center">
-        <div class="crayons-loading" aria-label="Loading leaderboard..." />
+        <div class="mock-spinner" aria-label={t('loading')} />
       </div>
     );
   }
@@ -40,33 +39,34 @@ export function ExamLeaderboard({ slug, currentUserId, currentAttemptId, sets })
   return (
     <div class="crayons-card p-6">
       <div class="flex items-center justify-between mb-4 flex-wrap gap-2">
-        <h3 class="crayons-subtitle-2">Leaderboard</h3>
+        <h3 class="crayons-subtitle-2">{t('heading')}</h3>
         <div class="flex gap-2 flex-wrap">
           {availableSets.length > 0 && (
             <select
-              class="crayons-select fs-s"
+              class="crayons-select fs-s mock-leaderboard__set"
               value={setFilter}
+              aria-label={t('set_filter')}
               onChange={(e) => setSetFilter(e.target.value)}
-              style={{ minWidth: '100px' }}
             >
-              <option value="">All Sets</option>
+              <option value="">{t('all_sets')}</option>
               {availableSets.map((s) => (
                 <option key={s.set_number} value={s.set_number}>
-                  {s.label || `Set ${s.set_number}`}
+                  {s.label || t('set', { number: s.set_number })}
                 </option>
               ))}
             </select>
           )}
           <div class="flex gap-1">
-            {TIME_FILTERS.map((f) => (
+            {TIME_FILTERS.map((key) => (
               <button
-                key={f.key}
-                class={`c-btn c-btn--s ${
-                  timeFilter === f.key ? 'c-btn--primary' : 'c-btn--secondary'
+                key={key}
+                class={`crayons-btn crayons-btn--s ${
+                  timeFilter === key ? '' : 'crayons-btn--secondary'
                 }`}
-                onClick={() => setTimeFilter(f.key)}
+                aria-pressed={timeFilter === key}
+                onClick={() => setTimeFilter(key)}
               >
-                {f.label}
+                {t(`filters.${key}`)}
               </button>
             ))}
           </div>
@@ -75,18 +75,18 @@ export function ExamLeaderboard({ slug, currentUserId, currentAttemptId, sets })
 
       {entries.length === 0 ? (
         <p class="color-secondary text-center">
-          No attempts yet for this period.
+          {t('empty')}
         </p>
       ) : (
-        <table class="crayons-table" style={{ width: '100%' }}>
+        <table class="crayons-table mock-leaderboard__table">
           <thead>
           <tr>
-            <th style={{ width: '50px' }}>#</th>
-            <th>Name</th>
-            <th>Set</th>
-            <th>Score</th>
-            <th>Accuracy</th>
-            <th>Time</th>
+            <th class="mock-leaderboard__rank-col">#</th>
+            <th>{t('columns.name')}</th>
+            <th>{t('columns.set')}</th>
+            <th>{t('columns.score')}</th>
+            <th>{t('columns.accuracy')}</th>
+            <th>{t('columns.time')}</th>
           </tr>
           </thead>
           <tbody>
@@ -95,11 +95,7 @@ export function ExamLeaderboard({ slug, currentUserId, currentAttemptId, sets })
             return (
               <tr
                 key={entry.attempt_id}
-                style={{
-                  background: isCurrentUser
-                    ? 'var(--accent-brand-a10)' : 'transparent',
-                  fontWeight: isCurrentUser ? 'bold' : 'normal',
-                }}
+                class={isCurrentUser ? 'mock-leaderboard__row--you' : undefined}
               >
                 <td><RankBadge rank={i + 1} /></td>
                 <td>
@@ -108,22 +104,20 @@ export function ExamLeaderboard({ slug, currentUserId, currentAttemptId, sets })
                       <img
                         src={entry.profile_image}
                         alt=""
-                        style={{
-                          width: '24px', height: '24px', borderRadius: '50%',
-                        }}
+                        class="mock-leaderboard__avatar"
                         loading="lazy"
                       />
                     )}
                     <span>
                       {entry.name || entry.username}
                       {isCurrentUser && (
-                        <span class="fs-xs color-secondary"> (you)</span>
+                        <span class="fs-xs color-secondary"> {t('you')}</span>
                       )}
                     </span>
                   </div>
                 </td>
                 <td class="fs-s">
-                  {entry.set_label || (entry.pool_set ? `Set ${entry.pool_set}` : 'Random')}
+                  {entry.set_label || (entry.pool_set ? t('set', { number: entry.pool_set }) : t('random'))}
                 </td>
                 <td>{entry.total_score} / {entry.max_possible_score}</td>
                 <td>{entry.accuracy_percent}%</td>
@@ -138,10 +132,10 @@ export function ExamLeaderboard({ slug, currentUserId, currentAttemptId, sets })
   );
 }
 
+// The top three in the brand colour, the rest plain (numbers, as on the test page)
 function RankBadge({ rank }) {
-  const medals = { 1: '🥇', 2: '🥈', 3: '🥉' };
-  if (medals[rank]) {
-    return <span style={{ fontSize: '1.2rem' }}>{medals[rank]}</span>;
+  if (rank <= 3) {
+    return <strong class="mock-leaderboard__top" aria-label={t('rank', { rank })}>{rank}</strong>;
   }
   return <span class="color-secondary">{rank}</span>;
 }
@@ -150,5 +144,5 @@ function formatTime(seconds) {
   if (!seconds) return '—';
   const m = Math.floor(seconds / 60);
   const s = seconds % 60;
-  return `${m}m ${s}s`;
+  return t('time', { minutes: m, seconds: s });
 }

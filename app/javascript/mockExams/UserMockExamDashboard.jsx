@@ -1,6 +1,15 @@
 import { h } from 'preact';
 import { useState, useEffect, useMemo } from 'preact/hooks';
 import { request } from '@utilities/http';
+import { locale } from '@utilities/locale';
+
+const t = (key, params) => locale(`views.mock_exams.js.dashboard.${key}`, params);
+
+// good / fair / poor for a value against [good, fair] thresholds
+const level = (value, [good, fair]) => {
+  if (value >= good) return 'good';
+  return value >= fair ? 'fair' : 'poor';
+};
 
 export function UserMockExamDashboard() {
   const [data, setData] = useState(null);
@@ -42,7 +51,7 @@ export function UserMockExamDashboard() {
   if (loading) {
     return (
       <div class="crayons-card p-6 flex justify-center">
-        <div class="crayons-loading" aria-label="Loading dashboard..." />
+        <div class="mock-spinner" aria-label={t('loading')} />
       </div>
     );
   }
@@ -50,103 +59,96 @@ export function UserMockExamDashboard() {
   if (!data) {
     return (
       <div class="crayons-card p-6 text-center">
-        <p class="color-secondary">Unable to load your dashboard.</p>
+        <p class="color-secondary">{t('load_failed')}</p>
       </div>
     );
   }
 
   const hasFilters = search || perfFilter !== 'all';
+  const percent = (value) => (value ? t('summary.percent', { value }) : t('summary.none'));
 
   return (
     <div>
       <div class="flex items-center justify-between mb-4 flex-wrap gap-2">
-        <h1 class="crayons-title">My Mock Exams</h1>
-        <a href="/mock_exams" class="c-btn c-btn--primary c-btn--s">
-          Browse Exams
+        <h1 class="crayons-title">{t('heading')}</h1>
+        <a href="/mock_exams" class="crayons-btn crayons-btn--s">
+          {t('all_tests')}
         </a>
       </div>
 
-      {!data.is_premium && data.upgrade_url && (
-        <div class="p-4 radius-default mb-4"
-             style={{ background: 'var(--accent-brand-a10)', border: '1px solid var(--accent-brand)' }}>
+      {/* Only once the free daily limit is reached (MockExamAttemptPolicy::FREE_DAILY_ATTEMPTS) */}
+      {!data.is_premium && data.upgrade_url && data.trial_attempts_remaining === 0 && (
+        <div class="mock-dashboard__upgrade">
           <div class="flex items-center justify-between flex-wrap gap-3">
             <div>
-              <p class="fw-bold fs-s" style={{ color: 'var(--accent-brand)' }}>
-                Start a free trial or subscribe to access mock exams
+              <p class="fw-bold fs-s mock-dashboard__upgrade-title">
+                {t('upgrade.title')}
               </p>
               <p class="fs-s color-secondary mt-1">
-                Start a free trial or subscribe for CP++ mock exam access
+                {t('upgrade.text')}
               </p>
             </div>
-            <a href={data.upgrade_url} class="c-btn c-btn--primary"
-               style={{ whiteSpace: 'nowrap' }}>
-              Upgrade to Premium
+            <a href={data.upgrade_url} class="crayons-btn mock-dashboard__nowrap">
+              {t('upgrade.button')}
             </a>
           </div>
         </div>
       )}
 
       {/* Summary Cards */}
-      <div class="grid gap-3 mb-6" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))' }}>
-        <SummaryCard label="Total Attempts" value={data.total_attempts} />
-        <SummaryCard label="Completed" value={data.completed_attempts} />
-        <SummaryCard label="Best Score" value={data.best_score ? `${data.best_score}%` : '—'} accent />
-        <SummaryCard label="Avg Accuracy" value={data.avg_accuracy ? `${data.avg_accuracy}%` : '—'} />
-        <SummaryCard label="Streak" value={`${data.streak_days || 0}d`} />
+      <div class="grid gap-3 mb-6 mock-dashboard__summary">
+        <SummaryCard label={t('summary.total_attempts')} value={data.total_attempts} />
+        <SummaryCard label={t('summary.completed')} value={data.completed_attempts} />
+        <SummaryCard label={t('summary.best_score')} value={percent(data.best_score)} accent />
+        <SummaryCard label={t('summary.avg_accuracy')} value={percent(data.avg_accuracy)} />
+        <SummaryCard label={t('summary.streak')} value={t('summary.streak_value', { count: data.streak_days || 0 })} />
       </div>
 
-      {/* Performance Trend + Topic Strengths side by side on desktop */}
-      <div class="grid gap-4 mb-4" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))' }}>
+      {/* Your scores over time + Accuracy by section side by side on desktop */}
+      <div class="grid gap-4 mb-4 mock-dashboard__charts">
         {data.trend && data.trend.length > 1 && (
           <div class="crayons-card p-6">
-            <h3 class="crayons-subtitle-2 mb-3">Performance Trend</h3>
+            <h2 class="crayons-subtitle-2 mb-3">{t('trend_heading')}</h2>
             <PerformanceTrend trend={data.trend} />
           </div>
         )}
         {data.section_accuracy && Object.keys(data.section_accuracy).length > 0 && (
           <div class="crayons-card p-6">
-            <h3 class="crayons-subtitle-2 mb-3">Topic Strengths</h3>
+            <h2 class="crayons-subtitle-2 mb-3">{t('sections_heading')}</h2>
             <TopicRadar sections={data.section_accuracy} />
           </div>
         )}
       </div>
 
-      {/* Attempt History */}
+      {/* Your attempts */}
       <div class="crayons-card p-6">
-        <h3 class="crayons-subtitle-2 mb-3">Attempt History</h3>
+        <h2 class="crayons-subtitle-2 mb-3">{t('attempts_heading')}</h2>
 
         {data.attempts && data.attempts.length > 0 && (
           <div class="mb-4">
             {/* Filter bar */}
-            <div class="flex flex-wrap items-center gap-3 mb-3" style={{ fontSize: '0.8rem' }}>
-              <div style={{ flex: '1 1 180px', maxWidth: '260px' }}>
-                <input type="text" class="crayons-textfield" placeholder="Search by exam name..."
-                       value={search} onInput={(e) => setSearch(e.target.value)}
-                       style={{ height: '32px', fontSize: '0.8rem' }} />
+            <div class="flex flex-wrap items-center gap-3 mb-3 mock-dashboard__filters">
+              <div class="mock-dashboard__search">
+                <input type="text" class="crayons-textfield" placeholder={t('search_placeholder')}
+                       aria-label={t('search_label')}
+                       value={search} onInput={(e) => setSearch(e.target.value)} />
               </div>
 
-              <DashPillGroup label="Performance" value={perfFilter} onChange={setPerfFilter}
-                             options={[['all', 'All'], ['high', '≥70%'], ['mid', '40-69%'], ['low', '<40%']]} />
+              <DashPillGroup label={t('performance.label')} value={perfFilter} onChange={setPerfFilter}
+                             options={['all', 'high', 'mid', 'low'].map((val) => [val, t(`performance.${val}`)])} />
 
-              <div class="flex items-center gap-1" style={{ marginLeft: 'auto' }}>
-                <span class="color-secondary fw-medium" style={{ fontSize: '0.75rem' }}>Sort:</span>
-                {[['newest', 'Newest'], ['oldest', 'Oldest'], ['score_high', 'Best'], ['score_low', 'Worst'], ['percentile', 'Percentile']].map(([val, lbl]) => (
-                  <button key={val}
-                          class={`c-btn c-btn--s ${sortBy === val ? 'c-btn--primary' : 'c-btn--secondary'}`}
-                          onClick={() => setSortBy(val)}
-                          style={{ padding: '2px 7px', minHeight: '26px', fontSize: '0.72rem', borderRadius: '12px' }}
-                  >{lbl}</button>
-                ))}
-              </div>
+              <DashPillGroup label={t('sort.label')} value={sortBy} onChange={setSortBy} className="mock-dashboard__sort"
+                             options={['newest', 'oldest', 'score_high', 'score_low', 'percentile'].map((val) => [val, t(`sort.${val}`)])} />
             </div>
 
             {hasFilters && (
               <div class="flex items-center gap-2 mb-3">
-                <span class="fs-s color-secondary">{filteredAttempts.length} of {data.attempts.length} attempts</span>
-                <button class="c-btn c-btn--s c-btn--secondary"
-                        style={{ padding: '1px 8px', fontSize: '0.7rem', minHeight: '22px' }}
+                <span class="fs-s color-secondary">
+                  {t('filtered', { count: filteredAttempts.length, total: data.attempts.length })}
+                </span>
+                <button class="crayons-btn crayons-btn--s crayons-btn--secondary mock-dashboard__clear"
                         onClick={() => { setSearch(''); setPerfFilter('all'); }}>
-                  Clear
+                  {t('clear')}
                 </button>
               </div>
             )}
@@ -155,10 +157,10 @@ export function UserMockExamDashboard() {
 
         {(!data.attempts || data.attempts.length === 0) ? (
           <p class="color-secondary text-center">
-            No attempts yet. <a href="/mock_exams">Start your first exam!</a>
+            {t('empty')} <a href="/mock_exams">{t('empty_cta')}</a>
           </p>
         ) : filteredAttempts.length === 0 ? (
-          <p class="color-secondary text-center">No attempts match your filters.</p>
+          <p class="color-secondary text-center">{t('no_match')}</p>
         ) : (
           <div class="flex flex-col gap-3">
             {filteredAttempts.map((a) => (
@@ -172,61 +174,55 @@ export function UserMockExamDashboard() {
 }
 
 function AttemptCard({ attempt: a }) {
-  const accColor = a.accuracy_percent >= 70 ? 'var(--accent-success)'
-    : a.accuracy_percent >= 40 ? 'var(--accent-warning)' : 'var(--accent-danger)';
-  const pctColor = a.percentile >= 75 ? 'var(--accent-success)'
-    : a.percentile >= 50 ? 'var(--accent-brand)' : 'var(--accent-warning)';
+  const accuracy = level(a.accuracy_percent, [70, 40]);
+  const percentile = { good: 'good', fair: 'brand', poor: 'fair' }[level(a.percentile, [75, 50])];
 
   return (
-    <div class="crayons-card crayons-card--secondary p-4"
-         style={{ border: '1px solid var(--card-border)' }}>
+    <div class="crayons-card crayons-card--secondary p-4 mock-dashboard__attempt">
       <div class="flex items-center justify-between flex-wrap gap-2">
-        <div style={{ flex: '1 1 200px' }}>
+        <div class="mock-dashboard__attempt-title">
           <div class="fw-bold">{a.template_title}</div>
           <div class="fs-xs color-secondary mt-1">{formatDate(a.submitted_at)}</div>
         </div>
 
-        <div class="flex items-center gap-4 flex-wrap" style={{ fontSize: '0.85rem' }}>
+        <div class="flex items-center gap-4 flex-wrap mock-dashboard__attempt-stats">
           <div class="text-center">
-            <div class="fs-xs color-secondary">Score</div>
+            <div class="fs-xs color-secondary">{t('attempt.score')}</div>
             <div class="fw-bold">{a.total_score}/{a.max_possible_score}</div>
           </div>
           <div class="text-center">
-            <div class="fs-xs color-secondary">Accuracy</div>
-            <div class="fw-bold" style={{ color: accColor }}>{a.accuracy_percent}%</div>
+            <div class="fs-xs color-secondary">{t('attempt.accuracy')}</div>
+            <div class={`fw-bold mock-dashboard__value--${accuracy}`}>{a.accuracy_percent}%</div>
           </div>
           <div class="text-center">
-            <div class="fs-xs color-secondary">Percentile</div>
-            <div class="fw-bold" style={{ color: pctColor }}>{a.percentile || 0}%</div>
+            <div class="fs-xs color-secondary">{t('attempt.percentile')}</div>
+            <div class={`fw-bold mock-dashboard__value--${percentile}`}>{a.percentile || 0}%</div>
           </div>
           <a href={`/mock_exams/${a.template_slug}/attempts/${a.id}/results`}
-             class="c-btn c-btn--secondary c-btn--s" style={{ minHeight: '32px' }}>
-            Review
+             class="crayons-btn crayons-btn--secondary crayons-btn--s mock-dashboard__review">
+            {t('attempt.review')}
           </a>
         </div>
       </div>
 
       {/* Accuracy bar */}
-      <div style={{ width: '100%', height: '4px', background: 'var(--card-secondary-bg)', borderRadius: '2px', overflow: 'hidden', marginTop: '8px' }}>
-        <div style={{
-          width: `${a.accuracy_percent || 0}%`,
-          height: '100%', background: accColor, borderRadius: '2px',
-          transition: 'width 0.5s ease',
-        }} />
+      <div class="mock-dashboard__bar mock-dashboard__bar--thin">
+        <div class={`mock-dashboard__bar-fill mock-dashboard__bar-fill--${accuracy}`}
+             style={{ width: `${a.accuracy_percent || 0}%` }} />
       </div>
     </div>
   );
 }
 
-function DashPillGroup({ label, value, onChange, options }) {
+function DashPillGroup({ label, value, onChange, options, className = '' }) {
   return (
-    <div class="flex items-center gap-1">
-      <span class="color-secondary fw-medium" style={{ fontSize: '0.75rem' }}>{label}:</span>
+    <div class={`flex items-center gap-1 ${className}`} role="group" aria-label={label}>
+      <span class="color-secondary fw-medium mock-dashboard__filter-label">{label}:</span>
       {options.map(([val, lbl]) => (
         <button key={val}
-                class={`c-btn c-btn--s ${value === val ? 'c-btn--primary' : 'c-btn--secondary'}`}
+                class={`crayons-btn crayons-btn--s mock-dashboard__pill ${value === val ? '' : 'crayons-btn--secondary'}`}
+                aria-pressed={value === val}
                 onClick={() => onChange(val)}
-                style={{ padding: '2px 8px', minHeight: '26px', fontSize: '0.75rem', borderRadius: '12px' }}
         >{lbl}</button>
       ))}
     </div>
@@ -235,14 +231,8 @@ function DashPillGroup({ label, value, onChange, options }) {
 
 function SummaryCard({ label, value, accent }) {
   return (
-    <div
-      class="p-4 radius-default text-center"
-      style={{
-        background: accent ? 'var(--accent-brand)' : 'var(--card-secondary-bg)',
-        color: accent ? 'white' : 'inherit',
-      }}
-    >
-      <div class="fs-xs uppercase" style={{ opacity: 0.7 }}>{label}</div>
+    <div class={`mock-dashboard__summary-card ${accent ? 'mock-dashboard__summary-card--accent' : ''}`}>
+      <div class="fs-xs text-uppercase mock-dashboard__summary-label">{label}</div>
       <div class="fs-xl fw-bold mt-1">{value}</div>
     </div>
   );
@@ -251,7 +241,7 @@ function SummaryCard({ label, value, accent }) {
 function PerformanceTrend({ trend }) {
   if (!trend || trend.length < 2) return null;
 
-  const scores = trend.map((t) => t.accuracy_percent || 0);
+  const scores = trend.map((p) => p.accuracy_percent || 0);
   const maxScore = Math.max(...scores, 1);
   const width = 400;
   const height = 120;
@@ -266,7 +256,7 @@ function PerformanceTrend({ trend }) {
   const polyline = points.join(' ');
 
   return (
-    <svg viewBox={`0 0 ${width} ${height}`} width="100%" style={{ maxHeight: '140px' }}>
+    <svg viewBox={`0 0 ${width} ${height}`} width="100%" class="mock-dashboard__trend" aria-hidden="true">
       {/* Grid lines */}
       {[0, 25, 50, 75, 100].map((pct) => {
         const y = height - padding - (pct / maxScore) * (height - 2 * padding);
@@ -303,24 +293,16 @@ function TopicRadar({ sections }) {
     <div class="flex flex-col gap-2">
       {names.map((name) => {
         const acc = sections[name] || 0;
-        const color = acc >= 70 ? 'var(--accent-success)' : acc >= 40 ? 'var(--accent-warning)' : 'var(--accent-danger)';
+        const tier = level(acc, [70, 40]);
 
         return (
           <div key={name}>
             <div class="flex justify-between fs-s mb-1">
               <span>{name}</span>
-              <span class="fw-bold" style={{ color }}>{acc}%</span>
+              <span class={`fw-bold mock-dashboard__value--${tier}`}>{acc}%</span>
             </div>
-            <div style={{ width: '100%', height: '8px', background: 'var(--card-secondary-bg)', borderRadius: '4px', overflow: 'hidden' }}>
-              <div
-                style={{
-                  width: `${acc}%`,
-                  height: '100%',
-                  background: color,
-                  borderRadius: '4px',
-                  transition: 'width 0.5s ease',
-                }}
-              />
+            <div class="mock-dashboard__bar">
+              <div class={`mock-dashboard__bar-fill mock-dashboard__bar-fill--${tier}`} style={{ width: `${acc}%` }} />
             </div>
           </div>
         );
@@ -330,7 +312,7 @@ function TopicRadar({ sections }) {
 }
 
 function formatDate(dateStr) {
-  if (!dateStr) return '—';
+  if (!dateStr) return t('attempt.no_date');
   const d = new Date(dateStr);
   return d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
 }

@@ -100,6 +100,9 @@ function fetchBaseData() {
           delete document.body.dataset.user;
           delete document.body.dataset.creator;
           browserStoreCache('remove');
+          // Signed out: follow the device's light/dark setting
+          applySignedOutColorMode();
+          watchColorModeChanges();
         }
       },
     );

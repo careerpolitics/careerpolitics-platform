@@ -18,6 +18,7 @@ class RateLimitChecker
     feedback_message_creation: { retry_after: 300 },
     flag_appeal_creation: { retry_after: 300 },
     image_upload: { retry_after: 30 },
+    job_post_suggestion: { retry_after: 3600 },
     listing_creation: { retry_after: 60 },
     mention_antispam_creation: { retry_after: 3600 },
     mention_creation: { retry_after: 3600 },
@@ -124,7 +125,7 @@ class RateLimitChecker
     user.trusted? ||
       user.auditable? ||
       user.super_moderator? ||
-      user.base_subscriber? ||
+      user.trusted_subscriber? ||
       user.badge_achievements_count.to_i > 6
   end
 

@@ -61,7 +61,7 @@
             <span class="crayons-tag crayons-tag--monochrome fs-xs"><%= q.difficulty %></span>
             <span class="crayons-tag crayons-tag--monochrome fs-xs"><%= q.question_type %></span>
             <% unless q.text_hi.present? %>
-              <span class="crayons-tag fs-xs" style="background: var(--accent-warning-a10); color: var(--accent-warning);">No Hindi</span>
+              <span class="c-indicator c-indicator--warning">No Hindi</span>
             <% end %>
           </div>
           <div class="flex gap-1">

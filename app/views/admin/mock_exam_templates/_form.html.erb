@@ -28,7 +28,7 @@
       <div class="crayons-field">
         <%= form.label :tag_name, "Tag", class: "crayons-field__label" do %>
           Tag
-          <p class="crayons-field__description">Select a tag. Users following this tag will see the exam in their listing.</p>
+          <p class="crayons-field__description">The exam, as a tag (required). People following it see this test first and hear about new sets; job posts with the same tag link here.</p>
         <% end %>
         <%= form.select :tag_name,
                         options_for_select(
@@ -88,18 +88,56 @@
     </div>
 
     <div class="crayons-card p-4">
-      <h3 class="crayons-subtitle-2 mb-3">Sections Configuration</h3>
+      <h3 class="crayons-subtitle-2 mb-3">Sections</h3>
       <p class="crayons-field__description mb-3">
-        Define exam sections as JSON. Each section needs: name, count, type (knowledge/maths/reasoning/data_interp/visual_reasoning), and optionally topics.
+        One row per section, in the order of the test. Topics are separated by commas. <strong>Time</strong>: leave it empty
+        for one timer for the whole test; fill it in for every section (IBPS style) and each section is timed and locked
+        in turn — the duration above then becomes their total.
       </p>
-      <div class="crayons-field">
-        <%= form.label :sections_config, "Sections Config (JSON)", class: "crayons-field__label" %>
-        <%= form.text_area :sections_config,
-                           value: JSON.pretty_generate(template.sections_config.presence || []),
-                           class: "crayons-textfield",
-                           rows: 10,
-                           style: "font-family: monospace;" %>
-      </div>
+      <% section_rows = Array(template.sections_config) + Array.new(2) { {} } %>
+      <table class="crayons-table w-100" data-sections-table>
+        <thead>
+          <tr><th>Name</th><th style="width: 90px">Questions</th><th>Topics</th><th style="width: 170px">Type</th><th style="width: 100px">Time (min)</th></tr>
+        </thead>
+        <tbody>
+          <% section_rows.each do |section| %>
+            <tr>
+              <td><input type="text" name="mock_exam_template[sections][][name]" value="<%= section["name"] %>" class="crayons-textfield"></td>
+              <td><input type="number" min="0" name="mock_exam_template[sections][][count]" value="<%= section["count"] %>" class="crayons-textfield"></td>
+              <td><input type="text" name="mock_exam_template[sections][][topics]" value="<%= Array(section["topics"]).join(", ") %>" class="crayons-textfield"></td>
+              <td>
+                <select name="mock_exam_template[sections][][type]" class="crayons-select">
+                  <%= options_for_select(MockExamQuestion.question_types.keys.map { |type| [type.humanize, type] }, section["type"] || "knowledge") %>
+                </select>
+              </td>
+              <td><input type="number" min="0" name="mock_exam_template[sections][][duration_minutes]" value="<%= section["duration_minutes"] %>" class="crayons-textfield" placeholder="—"></td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+      <button type="button" class="c-btn c-btn--secondary mt-2" data-add-section>+ Add section</button>
+      <p class="crayons-field__description mt-2" data-sections-total></p>
+      <script>
+        (function () {
+          var table = document.querySelector('[data-sections-table]');
+          if (!table) return;
+          var body = table.querySelector('tbody');
+          var total = document.querySelector('[data-sections-total]');
+          function update() {
+            var sum = 0;
+            body.querySelectorAll('input[name$="[count]"]').forEach(function (input) { sum += parseInt(input.value, 10) || 0; });
+            total.textContent = 'Total: ' + sum + ' questions (the test is set to ' +
+              (document.getElementById('mock_exam_template_total_questions') || {}).value + ').';
+          }
+          document.querySelector('[data-add-section]').addEventListener('click', function () {
+            var row = body.lastElementChild.cloneNode(true);
+            row.querySelectorAll('input').forEach(function (input) { input.value = ''; });
+            body.appendChild(row);
+          });
+          table.addEventListener('input', update);
+          update();
+        })();
+      </script>
     </div>
 
     <div class="grid grid-cols-2 gap-4">

@@ -23,6 +23,23 @@ RSpec.describe MockExamTemplate, type: :model do
     it { is_expected.to validate_numericality_of(:duration_minutes).is_greater_than(0).only_integer }
   end
 
+  describe "timed sections" do
+    it "sets the duration to the sum of the section times" do
+      template = create(:mock_exam_template, :sectional, duration_minutes: 99)
+
+      expect(template).to be_sectional_timing
+      expect(template.duration_minutes).to eq(30)
+    end
+
+    it "needs a time for every section or none" do
+      template = build(:mock_exam_template, sections_config: [
+                         { "name" => "A", "count" => 5, "duration_minutes" => 10 }, { "name" => "B", "count" => 5 },
+                       ])
+
+      expect(template).not_to be_valid
+    end
+  end
+
   describe "associations" do
     it { is_expected.to have_many(:mock_exam_questions).dependent(:destroy) }
     it { is_expected.to have_many(:mock_exam_attempts).dependent(:destroy) }

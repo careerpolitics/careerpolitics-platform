@@ -41,6 +41,12 @@ class UserPolicy < ApplicationPolicy
     mobile_follower_notifications
     mobile_badge_notifications
     mobile_milestone_notifications
+    mobile_job_notifications
+    mobile_job_alert_mode
+    mobile_job_deadline_reminders
+    mobile_mock_exam_notifications
+    mobile_followed_post_notifications
+    mobile_weekly_digest
     mod_roundrobin_notifications
     welcome_notifications
     name

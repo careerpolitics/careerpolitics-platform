@@ -1,7 +1,12 @@
 class MockExamAttemptPolicy < ApplicationPolicy
+  # Tests a day for people without CP++ (nil = no limit). CP++ members are unlimited; resuming an attempt doesn't
+  # count; results and solutions stay free.
+  FREE_DAILY_ATTEMPTS = 2
+
   def create?
     require_user_in_good_standing!
-    user.cached_base_subscriber?
+    remaining = daily_attempts_remaining
+    remaining.nil? || remaining.positive?
   end
 
   def show?
@@ -16,10 +21,12 @@ class MockExamAttemptPolicy < ApplicationPolicy
     show?
   end
 
+  # nil = unlimited
   def daily_attempts_remaining
-    return nil if user.cached_base_subscriber?
+    return if FREE_DAILY_ATTEMPTS.nil? || user.cached_base_subscriber?
 
-    0
+    used = user.mock_exam_attempts.where(created_at: Time.current.beginning_of_day..).count
+    [FREE_DAILY_ATTEMPTS - used, 0].max
   end
 
   class Scope < Scope

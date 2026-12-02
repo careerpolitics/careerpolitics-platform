@@ -63,6 +63,16 @@ en:
           notifications on %{community}
         mobile_mention_notifications: Send me a push notification when someone mentions
           me
+        mobile_job_notifications: Jobs (new jobs in tags you follow, and updates of jobs you saved)
+        mobile_job_alert_mode: New jobs in tags you follow
+        job_alert_modes:
+          instant: Right away
+          daily_digest: Once a day (morning digest)
+          "off": "Off"
+        mobile_job_deadline_reminders: Remind me before the last date of jobs I saved
+        mobile_mock_exam_notifications: New mock tests in tags I follow, and a reminder to finish a test
+        mobile_followed_post_notifications: New posts from people and tags I follow (at most 3 a day)
+        mobile_weekly_digest: A weekly push with the top posts in my tags
         mobile_comment_notifications: Send me a push notification when someone replies
           to me in a comment thread
         welcome_notifications: Send me occasional tips on how to enhance my %{community}

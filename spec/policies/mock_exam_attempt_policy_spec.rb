@@ -12,25 +12,14 @@ RSpec.describe MockExamAttemptPolicy, type: :policy do
   context "when user is signed in" do
     let(:user) { create(:user) }
 
+    # Free users: 2 new tests a day (FREE_DAILY_ATTEMPTS)
     context "when user has no CP++ access" do
-      it { is_expected.to forbid_actions(%i[create]) }
-    end
-
-    context "when user has an active free trial" do
-      before do
-        user.add_role("base_subscriber")
-        user.update!(current_subscriber_status: :trial_subscription)
-      end
-
       it { is_expected.to permit_actions(%i[create]) }
 
-      context "when they have already used multiple attempts" do
-        before do
-          template = create(:mock_exam_template)
-          3.times { create(:mock_exam_attempt, user: user, mock_exam_template: template, created_at: Time.current) }
-        end
+      context "when they have taken 2 tests today" do
+        before { create_list(:mock_exam_attempt, 2, user: user) }
 
-        it { is_expected.to permit_actions(%i[create]) }
+        it { is_expected.to forbid_actions(%i[create]) }
       end
     end
 
@@ -41,14 +30,21 @@ RSpec.describe MockExamAttemptPolicy, type: :policy do
       end
 
       it { is_expected.to permit_actions(%i[create]) }
+    end
 
-      context "when they have already used multiple attempts" do
-        before do
-          template = create(:mock_exam_template)
-          3.times { create(:mock_exam_attempt, user: user, mock_exam_template: template, created_at: Time.current) }
-        end
+    context "with a daily limit for free users" do
+      before do
+        stub_const("MockExamAttemptPolicy::FREE_DAILY_ATTEMPTS", 1)
+        create(:mock_exam_attempt, user: user)
+      end
 
-        it { is_expected.to permit_actions(%i[create]) }
+      it { is_expected.to forbid_actions(%i[create]) }
+
+      it "doesn't limit CP++ members" do
+        user.add_role("base_subscriber")
+        user.update!(current_subscriber_status: :paying_subscription)
+
+        expect(described_class.new(user, MockExamAttempt)).to permit_actions(%i[create])
       end
     end
 
@@ -63,32 +59,22 @@ RSpec.describe MockExamAttemptPolicy, type: :policy do
     let(:user) { create(:user) }
     let(:policy) { described_class.new(user, MockExamAttempt) }
 
-    context "when user has no CP++ access" do
-      it "returns 0" do
-        expect(policy.daily_attempts_remaining).to eq(0)
-      end
+    it "is 2 a day for free users" do
+      expect(policy.daily_attempts_remaining).to eq(2)
     end
 
-    context "when user has an active free trial" do
-      before do
-        user.add_role("base_subscriber")
-        user.update!(current_subscriber_status: :trial_subscription)
-      end
+    it "is nil (unlimited) for CP++ members" do
+      user.add_role("base_subscriber")
+      user.update!(current_subscriber_status: :paying_subscription)
 
-      it "returns nil for unlimited attempts" do
-        expect(policy.daily_attempts_remaining).to be_nil
-      end
+      expect(described_class.new(user, MockExamAttempt).daily_attempts_remaining).to be_nil
     end
 
-    context "when user is a paying premium subscriber" do
-      before do
-        user.add_role("base_subscriber")
-        user.update!(current_subscriber_status: :paying_subscription)
-      end
+    it "counts today's attempts against the limit" do
+      stub_const("MockExamAttemptPolicy::FREE_DAILY_ATTEMPTS", 2)
+      create(:mock_exam_attempt, user: user)
 
-      it "returns nil for unlimited attempts" do
-        expect(policy.daily_attempts_remaining).to be_nil
-      end
+      expect(policy.daily_attempts_remaining).to eq(1)
     end
   end
 end

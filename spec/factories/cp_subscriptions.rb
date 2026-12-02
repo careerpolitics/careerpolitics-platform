@@ -34,6 +34,12 @@ FactoryBot.define do
       current_period_end { 1.day.ago }
     end
 
+    trait :pending do
+      status { :pending }
+      current_period_start { nil }
+      current_period_end { nil }
+    end
+
     trait :cancelled do
       status { :cancelled }
       cancelled_at { Time.current }

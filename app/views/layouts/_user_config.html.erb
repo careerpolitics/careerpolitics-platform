@@ -32,6 +32,9 @@
         link.href = '<%= asset_path "OpenDyslexic-Regular.otf" %>';
         document.head.appendChild(link);
       }
+    } else if (!userString) {
+      // Signed out (no cached user): follow the device before first paint
+      applySignedOutColorMode();
     }
     if (navigator.userAgent === 'DEV-Native-ios') {
       document.body.classList.add("dev-ios-native-body");

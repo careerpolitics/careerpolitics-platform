@@ -1,0 +1,5 @@
+<header class="mb-4 flex items-center gap-4">
+  <%= link_to "← Jobs", admin_job_posts_path, class: "crayons-btn crayons-btn--secondary crayons-btn--s" %>
+  <h1 class="crayons-title mb-0">New job post</h1>
+</header>
+<%= render "form", job_post: @job_post, url: admin_job_posts_path, method: :post %>

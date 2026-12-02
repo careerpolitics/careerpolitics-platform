@@ -10,7 +10,7 @@ module Search
       page = page.to_i + 1
       per_page = [(per_page || DEFAULT_PER_PAGE).to_i, MAX_PER_PAGE].min
 
-      relation = ::JobPost.available
+      relation = ::JobPost.available.includes(:updates)
       relation = relation.search_job_posts(term) if term.present?
       relation = sort(relation, sort_by, sort_direction)
       results = relation.page(page).per(per_page)
@@ -25,6 +25,8 @@ module Search
           organization_name: job.organization_name,
           category: job.category,
           post_type: job.post_type,
+          # The status chip's text, for the app's search results
+          status_text: ApplicationController.helpers.job_post_status_text(job),
           location: job.location,
           salary_range: job.salary_range,
           published_at: job.published_at,
@@ -35,7 +37,8 @@ module Search
     end
 
     def self.sort(relation, sort_by, sort_direction)
-      return relation.reorder(sort_by => sort_direction) if sort_by&.to_sym == :published_at && sort_direction
+      direction = sort_direction.to_s.downcase
+      return relation.reorder(sort_by.to_sym => direction) if sort_by&.to_sym == :published_at && %w[asc desc].include?(direction)
 
       relation.recent
     end

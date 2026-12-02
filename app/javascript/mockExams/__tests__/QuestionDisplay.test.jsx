@@ -1,8 +1,8 @@
 import { h } from 'preact';
-import { render, screen, waitFor } from '@testing-library/preact';
+import { render, screen } from '@testing-library/preact';
 import '@testing-library/jest-dom';
 import { QuestionDisplay } from '../components/QuestionDisplay';
-import { __clearTranslationCache } from '../translateClient';
+import { setMockExamTranslations } from './utilities/translations';
 
 // Render KaTeX/HTML helpers as plain text so we can assert on visible strings.
 // `h` is required lazily inside the factory because jest.mock is hoisted above
@@ -32,8 +32,13 @@ const baseQuestion = {
 };
 
 describe('QuestionDisplay translation toggle', () => {
+  beforeAll(() => {
+    setMockExamTranslations({
+      question: { hindi_fallback: "Hindi isn't available for this question yet — showing English." },
+    });
+  });
+
   beforeEach(() => {
-    __clearTranslationCache();
     global.fetch = jest.fn();
   });
 
@@ -83,22 +88,7 @@ describe('QuestionDisplay translation toggle', () => {
     expect(global.fetch).not.toHaveBeenCalled();
   });
 
-  it('machine-translates on demand when no pre-translation exists', async () => {
-    const translations = {
-      'What is the capital of France?': 'फ्रांस की राजधानी क्या है?',
-      Paris: 'पेरिस',
-      London: 'लंदन',
-      Berlin: 'बर्लिन',
-      Madrid: 'मैड्रिड',
-    };
-    global.fetch.mockImplementation((url) => {
-      const q = new URL(url).searchParams.get('q');
-      return Promise.resolve({
-        ok: true,
-        json: async () => [[[translations[q] || q, q]]],
-      });
-    });
-
+  it('shows English with a notice when there is no stored Hindi, without fetching', () => {
     render(
       <QuestionDisplay
         question={baseQuestion}
@@ -109,31 +99,9 @@ describe('QuestionDisplay translation toggle', () => {
       />,
     );
 
-    await waitFor(() => {
-      expect(screen.getByText('फ्रांस की राजधानी क्या है?')).toBeInTheDocument();
-    });
-    expect(screen.getByText('पेरिस')).toBeInTheDocument();
-    expect(global.fetch).toHaveBeenCalled();
-  });
-
-  it('falls back to original text and shows a notice when translation fails', async () => {
-    global.fetch.mockRejectedValue(new Error('rate limited'));
-
-    render(
-      <QuestionDisplay
-        question={baseQuestion}
-        selectedOption={null}
-        onSelectOption={() => {}}
-        isReview={false}
-        language="hi"
-      />,
-    );
-
-    await waitFor(() => {
-      expect(screen.getByText(/Translation unavailable/)).toBeInTheDocument();
-    });
-    // Original English text is still shown (never blank).
+    expect(screen.getByText(/Hindi isn't available/)).toBeInTheDocument();
     expect(screen.getByText('What is the capital of France?')).toBeInTheDocument();
     expect(screen.getByText('Paris')).toBeInTheDocument();
+    expect(global.fetch).not.toHaveBeenCalled();
   });
 });

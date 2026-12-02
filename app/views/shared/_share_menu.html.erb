@@ -1,0 +1,50 @@
+<%# locals: url, title — the share button and menu of job and mock test pages: in the Android app straight to the
+    share sheet (like articles, articlePage.jsx); on the web the same menu as articles, plus WhatsApp and "Share via…" %>
+<div class="job-share">
+  <button type="button" class="crayons-btn crayons-btn--outlined crayons-btn--icon-left job-actions__share" id="job-share-button"
+          aria-haspopup="true" aria-expanded="false" aria-controls="job-share-menu" data-url="<%= url %>" data-title="<%= title %>">
+    <%= crayons_icon_tag("link", aria_hidden: true) %><span class="job-actions__text"><%= t("views.job_posts.show.share") %></span>
+  </button>
+  <div class="crayons-dropdown p-1" id="job-share-menu" hidden>
+    <button type="button" class="crayons-link crayons-link--block w-100 align-left fw-bold" data-job-copy="<%= url %>"
+            data-copied="<%= t("views.job_posts.show.share_copied") %>"><%= t("views.job_posts.show.share_copy") %></button>
+    <a class="crayons-link crayons-link--block" target="_blank" rel="noopener"
+       href="https://twitter.com/intent/tweet?text=<%= u "#{title} #{url}" %>"><%= t("views.job_posts.show.share_x") %></a>
+    <a class="crayons-link crayons-link--block" target="_blank" rel="noopener"
+       href="https://www.linkedin.com/shareArticle?mini=true&url=<%= u url %>&title=<%= u title %>"><%= t("views.job_posts.show.share_linkedin") %></a>
+    <a class="crayons-link crayons-link--block" target="_blank" rel="noopener"
+       href="https://wa.me/?text=<%= u "#{title} #{url}" %>"><%= t("views.job_posts.show.share_whatsapp") %></a>
+    <a class="crayons-link crayons-link--block" target="_blank" rel="noopener"
+       href="https://www.facebook.com/sharer.php?u=<%= u url %>"><%= t("views.job_posts.show.share_facebook") %></a>
+    <button type="button" class="crayons-link crayons-link--block w-100 align-left" data-job-native-share hidden><%= t("views.job_posts.show.share_via") %></button>
+  </div>
+</div>
+
+<script>
+  (function () {
+    var button = document.getElementById('job-share-button');
+    var menu = document.getElementById('job-share-menu');
+    if (!button || !menu) return;
+    var url = button.dataset.url, title = button.dataset.title;
+    var native = document.querySelector('[data-job-native-share]');
+    if (navigator.share && native) native.hidden = false;
+
+    button.addEventListener('click', function (event) {
+      if (window.AndroidBridge && window.AndroidBridge.shareText) {
+        window.AndroidBridge.shareText(title + ' ' + url);
+        return;
+      }
+      event.stopPropagation();
+      menu.hidden = !menu.hidden;
+      button.setAttribute('aria-expanded', String(!menu.hidden));
+    });
+    document.addEventListener('click', function (event) {
+      if (!menu.hidden && !menu.contains(event.target)) { menu.hidden = true; button.setAttribute('aria-expanded', 'false'); }
+    });
+    var copy = menu.querySelector('[data-job-copy]');
+    copy.addEventListener('click', function () {
+      if (navigator.clipboard) navigator.clipboard.writeText(copy.dataset.jobCopy).then(function () { copy.textContent = copy.dataset.copied; });
+    });
+    if (native) native.addEventListener('click', function () { navigator.share({ title: title, url: url }).catch(function () {}); });
+  })();
+</script>

@@ -38,7 +38,7 @@ RSpec.describe Search::MockExam, type: :service do
         result = described_class.search_documents(term: "SSC")
         expected_keys = %i[
           class_name id title path description total_questions duration_minutes
-          difficulty_level exam_category tag_name published_at
+          difficulty_level tag_name published_at
           readable_publish_date published_timestamp
         ]
         expect(result.first.keys).to match_array(expected_keys)

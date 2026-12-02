@@ -32,7 +32,9 @@ module Stories
 
       # Add edge cache headers for signed out users only
       if user_signed_in?
-        response.headers["Cache-Control"] = "private, no-store"
+        # Never cached by the edge (private), but the user's own browser / Android app may keep it and
+        # must revalidate before using it (no-cache): that's what lets the app show the feed offline.
+        response.headers["Cache-Control"] = "private, no-cache"
       else
         set_surrogate_key_header(*feed_surrogate_keys)
         set_cache_control_headers(60) # 1 minute expiration

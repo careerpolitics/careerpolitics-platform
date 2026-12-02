@@ -28,16 +28,12 @@ module I18nHelper
   #
   # @param translations [Hash] The base translations hash to modify
   def add_conditional_translations(translations)
+    views = {}
     # Home feed page - include no-results translations
-    return unless home_feed_page?
-
-    translations[I18n.locale.to_sym][:views] = {
-      stories: {
-        feed: {
-          no_results: I18n.t("views.stories.feed.no_results")
-        }
-      }
-    }
+    views[:stories] = { feed: { no_results: I18n.t("views.stories.feed.no_results") } } if home_feed_page?
+    # The mock test screens (app/javascript/mockExams): the test, its result and the dashboard
+    views[:mock_exams] = { js: I18n.t("views.mock_exams.js") } if mock_exam_screen_page?
+    translations[I18n.locale.to_sym][:views] = views if views.any?
 
     # Add more conditional translations here as needed
     # Example:
@@ -54,6 +50,11 @@ module I18nHelper
   # @return [Boolean] true if on stories#index, false otherwise
   def home_feed_page?
     controller_name == "stories" && action_name == "index" && @home_page == true
+  end
+
+  def mock_exam_screen_page?
+    (controller_name == "mock_exam_attempts" && %w[show results].include?(action_name)) ||
+      (controller_name == "mock_exams" && action_name == "dashboard")
   end
 
   # Add more page detection methods as needed

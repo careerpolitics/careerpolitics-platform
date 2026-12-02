@@ -81,27 +81,29 @@ module Notifications
         user_ids_for("only_author_comments")
       end
 
+      # Each recipient gets the wording that fits them: a reply to their comment, a comment on their post,
+      # or a comment in a thread they follow.
       def send_push_notification(user_ids)
         return if user_ids.empty?
 
-        notification_type = determine_notification_type
+        user_ids.group_by { |user_id| notification_type_for(user_id) }.each do |notification_type, ids|
+          payload_builder = PushNotifications::Payload::CommentPayload.new(
+            comment: comment,
+            notification_type: notification_type,
+          )
 
-        payload_builder = PushNotifications::Payload::CommentPayload.new(
-          comment: comment,
-          notification_type: notification_type
-        )
-
-        PushNotifications::UnifiedNotifier.call(
-          user_ids: user_ids,
-          payload_builder: payload_builder,
-          preference_key: :mobile_comment_notifications
-        )
+          PushNotifications::UnifiedNotifier.call(
+            user_ids: ids,
+            payload_builder: payload_builder,
+            preference_key: :mobile_comment_notifications,
+          )
+        end
       end
 
-      def determine_notification_type
-        if comment.parent_id.present?
+      def notification_type_for(user_id)
+        if comment.parent && comment.parent.user_id == user_id
           :comment_reply
-        elsif comment.ancestry.blank?
+        elsif comment.commentable.user_id == user_id
           :comment_article
         else
           :comment_thread

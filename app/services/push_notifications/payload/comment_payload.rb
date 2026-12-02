@@ -35,7 +35,10 @@ module PushNotifications
             username: comment.user.username
           )
         when :comment_thread
-          I18n.t("services.notifications.push_notifications.comment.thread_title")
+          I18n.t(
+            "services.notifications.push_notifications.comment.thread_title",
+            username: comment.user.username
+          )
         else
           I18n.t("services.notifications.new_comment.new")
         end

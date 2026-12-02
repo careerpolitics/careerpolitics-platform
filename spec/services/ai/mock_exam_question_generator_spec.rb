@@ -4,7 +4,6 @@ RSpec.describe Ai::MockExamQuestionGenerator do
   let(:template) do
     create(:mock_exam_template,
            total_questions: 10,
-           exam_category: :upsc_prelims,
            difficulty_level: :mixed,
            sections_config: [
              { "name" => "Polity", "count" => 5, "type" => "knowledge", "topics" => ["Constitution"] },
