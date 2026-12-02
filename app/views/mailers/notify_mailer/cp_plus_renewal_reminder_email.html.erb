@@ -1,0 +1,12 @@
+<p>
+  Hey <%= @user.name %>, your CP++ membership ends on <strong><%= @ends_on %></strong>.
+</p>
+
+<p>
+  Renew now to keep unlimited mock tests and the other CP++ features; the new period starts when this one ends, so
+  you don't lose any days.
+</p>
+
+<p style="font-weight: bold">
+  <a href="<%= URL.url("/razorpay_subscriptions/new") %>">Renew CP++</a>
+</p>
