@@ -1,7 +1,7 @@
 <%# locals: job_post, url, method %>
 <% similar = job_post.title.present? ? JobPost.where.not(id: job_post.id).where("title ILIKE ?", "%#{JobPost.sanitize_sql_like(job_post.title.first(24))}%").limit(3) : JobPost.none %>
-<%= form_with model: job_post, scope: :job_post, url: url, method: method, local: true, class: "grid gap-4 l:grid-cols-3" do |form| %>
-  <div class="l:col-span-2 grid gap-4">
+<%= form_with model: job_post, scope: :job_post, url: url, method: method, local: true, class: "flex flex-col l:flex-row gap-4 items-start" do |form| %>
+  <div class="l:col-span-2 grid gap-4 w-100 l:flex-1 min-w-0">
     <% if job_post.errors.any? %>
       <div class="crayons-notice crayons-notice--danger" role="alert">
         <p class="fw-bold">Please fix the following:</p>
@@ -195,8 +195,8 @@
       </div>
     </section>
 
-    <div class="crayons-card p-4 flex gap-2 justify-end items-center" style="position: sticky; bottom: 0">
-      <span class="color-secondary flex-1">Edits by the author send a published post back to review.</span>
+    <div class="crayons-card p-4 flex flex-wrap gap-2 justify-end items-center" style="position: sticky; bottom: 0">
+      <span class="color-secondary fs-s flex-auto">Edits by the author send a published post back to review.</span>
       <%= button_tag "Save draft", type: "submit", name: "commit_status", value: "draft", class: "crayons-btn crayons-btn--secondary" %>
       <%= button_tag "Schedule", type: "submit", name: "commit_status", value: "scheduled", class: "crayons-btn crayons-btn--secondary" %>
       <%= button_tag "Publish", type: "submit", name: "commit_status", value: "published", class: "crayons-btn" %>
@@ -204,7 +204,7 @@
     </div>
   </div>
 
-  <aside class="grid gap-4 content-start">
+  <aside class="grid gap-4 content-start w-100 l:basis-1-3">
     <% if job_post.persisted? %>
       <div>
         <p class="crayons-subtitle-3 mb-2">Preview (job card)</p>
