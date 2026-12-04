@@ -2,6 +2,11 @@
 pt:
   views:
     stories:
+      tag_hub:
+        jobs: "Vagas abertas em #%{tag}"
+        tests: "Simulados de #%{tag}"
+        all_jobs: "Ver todas as vagas →"
+        all_tests: "Ver todos os simulados →"
       meta:
         description_tagged: "%{tag} content on %{name}"
         page: " Page %{page}"

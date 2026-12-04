@@ -20,6 +20,16 @@ RSpec.describe "ReadingListItems" do
       expect(response.body).to include('data-view="valid,confirmed"')
     end
 
+    it "lists bookmarked mock tests under the Mock tests tab" do
+      template = create(:mock_exam_template, title: "SSC CGL Tier 1")
+      create(:saved_mock_exam, user: user, mock_exam_template: template)
+
+      get "/readinglist?tab=mock_tests"
+
+      expect(response.body).to include("SSC CGL Tier 1")
+      expect(response.body).not_to include('id="reading-list"')
+    end
+
     context "when viewing archived items" do
       it "sets the correct archive view parameter" do
         get "/readinglist/archive"

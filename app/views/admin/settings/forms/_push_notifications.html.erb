@@ -11,8 +11,7 @@
         People choose which pushes they get in Settings → Notifications; these are the times and limits.
       </p>
       <fieldset class="grid gap-4">
-        <% %i[push_job_digest_hour_utc push_job_alert_daily_limit push_followed_posts_daily_limit
-              push_weekly_digest_wday push_weekly_digest_hour_utc].each do |key| %>
+        <% %i[push_followed_posts_daily_limit push_weekly_digest_wday push_weekly_digest_hour_utc].each do |key| %>
           <div class="crayons-field">
             <%= admin_config_label key %>
             <%= admin_config_description Constants::Settings::General.details[key][:description] %>
@@ -20,13 +19,6 @@
                                     placeholder: Constants::Settings::General.details[key][:placeholder] %>
           </div>
         <% end %>
-        <div class="crayons-field">
-          <%= admin_config_label :push_job_deadline_reminder_days %>
-          <%= admin_config_description Constants::Settings::General.details[:push_job_deadline_reminder_days][:description] %>
-          <%= f.text_field :push_job_deadline_reminder_days, class: "crayons-textfield",
-                                                             value: Settings::General.push_job_deadline_reminder_days,
-                                                             placeholder: "3,1" %>
-        </div>
       </fieldset>
       <%= render "update_setting_button", f: f %>
     </div>

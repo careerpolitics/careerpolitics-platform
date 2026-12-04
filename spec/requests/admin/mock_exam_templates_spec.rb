@@ -31,6 +31,16 @@ RSpec.describe "Admin mock exam templates", type: :request do
     expect(template.duration_minutes).to eq(40) # timed sections: their total
   end
 
+  it "saves up to 4 tags, the first being the test's tag" do
+    %w[bpsc psc].each { |name| create(:tag, name: name) }
+
+    patch admin_mock_exam_template_path(template), params: { mock_exam_template: { title: template.title, tag_list: "#BPSC, psc" } }
+
+    template.reload
+    expect(template.tag_names).to eq(%w[bpsc psc])
+    expect(template.tag.name).to eq("bpsc")
+  end
+
   it "checks an uploaded CSV, then imports the good rows as an unpublished set" do
     csv = <<~CSV
       section,question,question_hi,a,b,c,d,answer,explanation,explanation_hi,topics,difficulty

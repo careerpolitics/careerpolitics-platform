@@ -74,6 +74,10 @@ fr:
   flag_appeals:
     submitted_success: Votre recours a été soumis pour examen. Merci !
     already_pending: Vous avez déjà un recours en attente d'examen pour cet élément.
+  tag_alerts_controller:
+    turned_on:
+      jobs: "Vous suivez #%{tag}, avec des alertes pour les nouvelles offres et les étapes annoncées (modifiable dans Paramètres → Notifications)."
+      mock_tests: "Vous suivez #%{tag}, avec des alertes pour les nouveaux tests blancs (modifiable dans Paramètres → Notifications)."
   follows_controller:
     already_followed: déjà suivi
     daily_limit: La limite de suivi quotidien des comptes est atteinte !

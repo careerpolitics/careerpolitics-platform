@@ -35,18 +35,22 @@
         <p class="job-head__org">
           <%= t("views.mock_exams.show.full_test") %> · <%= t("views.mock_exams.index.sets", count: @sets.size) %>
           <% if (taken = template.mock_exam_template_stat&.total_attempts).to_i.positive? %> · <%= t("views.mock_exams.show.attempts", count: taken) %><% end %>
+          <%# "Last updated": when the newest set was added (trust, and freshness for search) %>
+          <% if @updated_on %> · <%= t("views.mock_exams.show.updated", date: l(@updated_on, format: :long)) %><% end %>
         </p>
       </div>
     </header>
 
+    <div class="job-card__chips">
+      <%# Up to 4 tags, the primary first %>
+      <% template.tag_names.each do |name| %>
+        <%= link_to tag_path(name), class: "crayons-tag crayons-tag--monochrome" do %><span class="crayons-tag__prefix">#</span><%= name %><% end %>
+      <% end %>
+      <span class="job-chip"><%= mock_exam_languages(@hindi) %></span>
+    </div>
+    <%# The primary tag: follow it and get alerts for new tests in one tap (or, once on, the follow button) %>
     <% if template.tag %>
-      <div class="job-card__chips">
-        <%= link_to tag_path(template.tag.name), class: "crayons-tag crayons-tag--monochrome" do %><span class="crayons-tag__prefix">#</span><%= template.tag.name %><% end %>
-        <%# The tag follow: new tests, posts and jobs in #tag (followButtons.js) %>
-        <button class="crayons-btn crayons-btn--s crayons-btn--outlined follow-action-button" data-info="<%= DataInfo.to_json(object: template.tag) %>">
-          <%= t("views.mock_exams.index.follow", tag: template.tag.name) %>
-        </button>
-      </div>
+      <%= render "job_posts/tag_alerts", tag: template.tag, kind: "mock_tests", alerts_on: @mock_alerts_on %>
     <% end %>
 
     <dl class="job-facts">
@@ -54,6 +58,7 @@
       <div><dt><%= t("views.mock_exams.show.duration") %></dt><dd><%= mock_exam_duration(template) %><% if sectional %> · <%= t("views.mock_exams.show.timed_sections") %><% end %></dd></div>
       <div><dt><%= t("views.mock_exams.show.marking") %></dt><dd><%= t("views.mock_exams.show.marking_value", marking: mock_exam_marking(template)) %></dd></div>
       <div><dt><%= t("views.mock_exams.show.difficulty") %></dt><dd><%= mock_exam_difficulty_label(template.difficulty_level) %></dd></div>
+      <div><dt><%= t("views.mock_exams.show.languages") %></dt><dd><%= mock_exam_languages(@hindi) %></dd></div>
       <% tools = [(t("views.mock_exams.show.calculator") if template.has_calculator), (t("views.mock_exams.show.scratchpad") if template.has_scratchpad)].compact %>
       <% if tools.any? %><div><dt><%= t("views.mock_exams.show.tools") %></dt><dd><%= tools.join(", ") %></dd></div><% end %>
     </dl>
@@ -214,6 +219,7 @@
     <% else %>
       <%= link_to t("views.mock_exams.show.limit_reached_cta"), new_subscription_path, class: "crayons-btn job-actions__apply" %>
     <% end %>
+    <%= render "mock_exams/save_button", template: template, saved: @saved, compact: false %>
     <%= render "shared/share_menu", url: page_url, title: "#{template.title} mock test" %>
   </aside>
 </div>

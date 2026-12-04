@@ -1,0 +1,42 @@
+<%# locals: tag %>
+<%# The tag page as the exam hub: its open jobs and mock tests. The same for everyone (the page is edge-cached under
+    the "tag-<name>-jobs-tests" surrogate key, purged when a job or test with the tag changes: JobPost /
+    MockExamTemplate#purge_tag_pages) %>
+<% jobs_scope = JobPost.available.tagged_with_any(tag.name) %>
+<% tests_scope = MockExamTemplate.active_published.tagged_with_any(tag.name) %>
+<% cache ["tag-jobs-tests", tag.name, jobs_scope.maximum(:updated_at), tests_scope.maximum(:updated_at), I18n.locale] do %>
+  <% jobs = jobs_scope.reorder(Arel.sql("job_posts.deadline_at ASC NULLS LAST"), published_at: :desc).limit(3).includes(:updates).to_a %>
+  <% tests = tests_scope.order(created_at: :desc).limit(3).to_a %>
+  <% if jobs.any? %>
+    <section class="crayons-card crayons-card--secondary crayons-layout__content mb-4 tag-hub">
+      <header class="crayons-card__header">
+        <h3 class="crayons-subtitle-3"><%= t("views.stories.tag_hub.jobs", tag: tag.name) %> <span class="color-base-60"><%= jobs_scope.count %></span></h3>
+      </header>
+      <ul class="tag-hub__list">
+        <% jobs.each do |job_post| %>
+          <li>
+            <%= link_to job_post.title, job_post_path(job_post), class: "tag-hub__title" %>
+            <%= job_post_status_chip(job_post) %>
+          </li>
+        <% end %>
+      </ul>
+      <%= link_to t("views.stories.tag_hub.all_jobs"), job_posts_path(tag: tag.name), class: "tag-hub__more crayons-link" %>
+    </section>
+  <% end %>
+  <% if tests.any? %>
+    <section class="crayons-card crayons-card--secondary crayons-layout__content mb-4 tag-hub">
+      <header class="crayons-card__header">
+        <h3 class="crayons-subtitle-3"><%= t("views.stories.tag_hub.tests", tag: tag.name) %> <span class="color-base-60"><%= tests_scope.count %></span></h3>
+      </header>
+      <ul class="tag-hub__list">
+        <% tests.each do |template| %>
+          <li>
+            <%= link_to template.title, mock_exam_path(template.slug), class: "tag-hub__title" %>
+            <span class="tag-hub__meta"><%= t("views.mock_exams.questions", count: template.total_questions) %> · <%= mock_exam_duration(template) %></span>
+          </li>
+        <% end %>
+      </ul>
+      <%= link_to t("views.stories.tag_hub.all_tests"), mock_exams_path(tag: tag.name), class: "tag-hub__more crayons-link" %>
+    </section>
+  <% end %>
+<% end %>

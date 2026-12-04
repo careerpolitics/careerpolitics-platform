@@ -56,15 +56,18 @@
 
 // Phones: the filters are a bottom sheet, opened by the Filter button next to the tabs (inside the Android app it
 // sits above the app's tabs)
-.jobs-filter-button { display: none; }
+// Two classes: views.css loads before crayons.css, so a lone .jobs-filter-button would lose to .crayons-btn
+.jobs-filter-button.crayons-btn { display: none; }
 
 @media (max-width: $breakpoint-m - 1) {
-  .jobs-filter-button {
+  .jobs-filter-button.crayons-btn {
     display: inline-flex;
     gap: var(--su-1);
     flex: none;
     border-radius: 999px;
+  }
 
+  .jobs-filter-button {
     &--set { border-color: var(--accent-brand); color: var(--accent-brand); }
     &__count {
       background: var(--accent-brand);
@@ -547,7 +550,15 @@ html.cp-native-app .job-actions {
   &__item--upcoming { color: var(--base-70); }
   &__title { font-weight: var(--fw-bold); }
   &__meta { font-size: var(--fs-s); color: var(--base-70); }
-  &__notes { font-size: var(--fs-s); margin: var(--su-1) 0 0; }
+  &__notes {
+    font-size: var(--fs-s);
+    margin: var(--su-1) 0 0;
+
+    // Notes are simple Markdown (paragraphs, lists, links)
+    p, ul, ol { margin: 0; }
+    ul, ol { padding-left: var(--su-5); }
+    a { color: var(--accent-brand); }
+  }
   &__link { font-size: var(--fs-s); font-weight: var(--fw-medium); }
 }
 
@@ -600,16 +611,84 @@ html.cp-native-app .job-actions {
   b { color: var(--accent-brand); }
 }
 
-.job-timeline-earlier {
-  margin: 0 0 var(--su-2);
 
-  summary {
-    cursor: pointer;
+// "Updated 2 days ago: admit card" / "Posted 3 days ago" on job cards
+.job-card__fresh {
+  margin: var(--su-1) 0 0;
+  font-size: var(--fs-xs);
+  color: var(--base-60);
+}
+
+// The "Get alerts for #tag" button is a one-button form (button_to)
+.jobs-follow__form { flex: none; }
+
+// The current stage on the job page's first screen (and the closed banner)
+.job-latest {
+  margin: var(--su-3) 0 0;
+  padding: var(--su-2) var(--su-3);
+  border-radius: var(--radius);
+  border-left: 3px solid var(--accent-brand);
+  background: rgba(var(--accent-brand-rgb), 0.08);
+  font-size: var(--fs-s);
+
+  &__label {
+    margin: 0;
+    font-size: var(--fs-xs);
+    font-weight: var(--fw-bold);
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
     color: var(--accent-brand);
-    font-weight: var(--fw-medium);
-    font-size: var(--fs-s);
-    padding: var(--su-1) 0;
   }
 
-  .job-timeline { margin-top: var(--su-2); }
+  &__title { margin: var(--su-1) 0 0; font-weight: var(--fw-bold); }
+  &__note { margin: var(--su-1) 0 0; color: var(--base-70); }
+  &__link { display: inline-block; margin-top: var(--su-1); font-size: var(--fs-s); }
+
+  &--closed {
+    border-left-color: var(--base-50);
+    background: var(--card-secondary-bg);
+
+    .job-latest__label { color: var(--base-70); }
+  }
+}
+
+// A stage whose date is to be announced (a postponed exam)
+.job-timeline__item--tba .job-timeline__meta {
+  color: var(--accent-warning-darker);
+  font-weight: var(--fw-medium);
+}
+
+// A stage opened from a push (/jobs/…#stage-12)
+.job-timeline__item:target {
+  border-radius: var(--radius);
+  background: rgba(var(--accent-brand-rgb), 0.08);
+}
+
+// Reading List: Posts · Jobs · Mock tests
+.reading-list-tabs {
+  max-width: 1280px;
+  margin: var(--su-4) auto 0;
+  padding: 0 var(--su-3);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.reading-list-jobs__hint {
+  margin: 0 0 var(--su-3);
+  font-size: var(--fs-s);
+  color: var(--base-70);
+}
+
+// Tag page: "Open jobs" and "Mock tests" for the tag
+.tag-hub {
+  &__list { list-style: none; margin: 0; padding: var(--su-2) var(--su-3); display: grid; gap: var(--su-2); }
+  &__title { display: block; font-weight: var(--fw-medium); color: var(--base-90); }
+  &__meta { font-size: var(--fs-xs); color: var(--base-60); }
+  &__more { display: block; padding: 0 var(--su-3) var(--su-3); font-size: var(--fs-s); }
+}
+
+.job-latest__note {
+  p, ul, ol { margin: 0; }
+  ul, ol { padding-left: var(--su-5); }
+  a { color: var(--accent-brand); }
 }

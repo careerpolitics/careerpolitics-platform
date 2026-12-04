@@ -1,5 +1,11 @@
 module JobPostsHelper
   REMOTE_LOCATION_REGEX = /(remote|work\s*from\s*home|wfh|telecommute)/i
+  # Which date a stage form asks for, by kind (job_post_stage_date_label)
+  JOB_POST_STAGE_DATE_KINDS = {
+    "online_form" => "last_date", "admit_card" => "exam_date_admit_card", "exam" => "exam_date",
+    "interview" => "event_date", "document_verification" => "event_date", "medical" => "event_date",
+    "result" => "declared_on", "answer_key" => "declared_on", "final_result" => "declared_on"
+  }.freeze
 
   def remote_job?(job_post)
     job_post.location.to_s.match?(REMOTE_LOCATION_REGEX)
@@ -7,12 +13,6 @@ module JobPostsHelper
 
   def job_post_type_label(type)
     t("views.job_posts.types.#{type.presence || 'new_update'}", default: type.to_s.humanize)
-  end
-
-  def job_post_category_label(category)
-    return if category.blank?
-
-    t("views.job_posts.categories.#{category}", default: category.to_s.humanize)
   end
 
   def job_post_qualification_label(level)
@@ -37,6 +37,8 @@ module JobPostsHelper
              end
            when :open then t("views.job_posts.status.open")
            when :exam then job_post_exam_chip_text(job_post)
+           when :awaiting then t("views.job_posts.status.result_awaited")
+           when :tba then t("views.job_posts.status.date_tba", stage: job_post.current_update.display_title)
            when :stage then job_post_stage_text(job_post.current_update)
            else job_post.current_update ? "#{job_post.current_update.display_title} · #{t('views.job_posts.status.out')}" : t("views.job_posts.status.out")
            end
@@ -84,6 +86,38 @@ module JobPostsHelper
 
   def job_post_stage_label(kind)
     t("views.job_posts.stages.#{kind}", default: kind.to_s.humanize)
+  end
+
+  # The label of a stage's date field: the date that matters for that kind (admin stage form)
+  def job_post_stage_date_label(kind)
+    t("views.job_posts.stage_date_labels.#{JOB_POST_STAGE_DATE_KINDS.fetch(kind.to_s, "other")}")
+  end
+
+  # Every kind's date label, for the stage form's script (the label follows the chosen kind)
+  def job_post_stage_date_labels
+    JobPostUpdate::KINDS.index_with { |kind| job_post_stage_date_label(kind) }
+  end
+
+  # A stage's note as simple Markdown: bold, italics, strikethrough, links, lists and line breaks. Raw HTML, images and
+  # headings are dropped, links open in a new tab and only http(s) / mailto links are kept.
+  def job_post_note_html(text)
+    return if text.blank?
+
+    renderer = Redcarpet::Render::HTML.new(filter_html: true, no_images: true, no_styles: true, safe_links_only: true,
+                                           hard_wrap: true, link_attributes: { rel: "noopener nofollow", target: "_blank" })
+    html = Redcarpet::Markdown.new(renderer, autolink: true, no_intra_emphasis: true, strikethrough: true, lax_spacing: true)
+      .render(text.to_s)
+    sanitize(html, tags: %w[p br strong em del a ul ol li], attributes: %w[href rel target])
+  end
+
+  # "Updated 2 days ago: admit card" when the current stage changed recently, else "Posted 3 days ago"
+  def job_post_freshness(job_post)
+    if (updated_at = job_post.recently_updated_at)
+      t("views.job_posts.card.updated_ago", time: time_ago_in_words(updated_at),
+                                            stage: job_post.current_update.display_title.downcase_first)
+    elsif job_post.published_at
+      t("views.job_posts.card.posted_ago", time: time_ago_in_words(job_post.published_at))
+    end
   end
 
   def job_post_pdf_link?(url)

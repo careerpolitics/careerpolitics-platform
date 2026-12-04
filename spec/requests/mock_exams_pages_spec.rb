@@ -39,19 +39,50 @@ RSpec.describe "Mock exam pages", type: :request do
       expect(response.body).to include(mock_exam_attempt_path(mock_exam_slug: template.slug, id: attempt.id))
     end
 
-    it "links a test to the open recruitment for the same exam" do
-      job = create(:job_post, :online_form, category: "ssc", title: "SSC CGL 2026")
+    it "links a test to the open recruitment sharing a tag, with the exam's status" do
+      job = create(:job_post, :online_form, tag_list: [ssc.name], title: "SSC CGL 2026")
 
       get mock_exams_path
 
       expect(response.body).to include(job_post_path(job))
+      expect(response.body).to include("job-chip--open")
+    end
+
+    it "says which languages a test can be read in" do
+      get mock_exams_path
+
+      expect(response.body).to include("English")
+    end
+  end
+
+  describe "POST /mock_exams/:slug/save" do
+    it "bookmarks and removes the bookmark, without notifications" do
+      sign_in user
+
+      expect { post save_mock_exam_path(template.slug) }.to change(user.saved_mock_exams, :count).by(1)
+      expect { post save_mock_exam_path(template.slug) }.to change(user.saved_mock_exams, :count).by(-1)
+    end
+
+    it "needs an account" do
+      post save_mock_exam_path(template.slug)
+
+      expect(response).to redirect_to(new_user_session_path)
     end
   end
 
   describe "GET /mock_exams/:slug" do
+    it "redirects a URL an admin changed to the current one" do
+      template.update!(slug: "ssc-cgl-tier-1")
+
+      get "/mock_exams/#{template.previous_slugs.first}"
+
+      expect(response).to redirect_to("/mock_exams/ssc-cgl-tier-1")
+      expect(response).to have_http_status(:moved_permanently)
+    end
+
     it "shows sections, the start button and the recruitments for the exam" do
       sign_in user
-      job = create(:job_post, :online_form, category: "ssc", title: "SSC CGL 2026")
+      job = create(:job_post, :online_form, tag_list: [ssc.name], title: "SSC CGL 2026")
 
       get mock_exam_path(slug: template.slug)
 

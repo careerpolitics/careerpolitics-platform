@@ -1,0 +1,11 @@
+<header class="mb-4 flex items-center gap-4">
+  <%= link_to "← #{@job_post.title.truncate(40)}", edit_admin_job_post_path(@job_post, anchor: "stages"), class: "crayons-btn crayons-btn--secondary crayons-btn--s" %>
+  <h1 class="crayons-title mb-0">Edit stage</h1>
+</header>
+
+<section class="crayons-card p-6">
+  <% if @update.errors.any? %>
+    <div class="crayons-notice crayons-notice--danger" role="alert"><%= @update.errors.full_messages.to_sentence %></div>
+  <% end %>
+  <%= render "form", job_post: @job_post, update: @update, url: admin_job_post_update_path(@job_post, @update), method: :patch %>
+</section>

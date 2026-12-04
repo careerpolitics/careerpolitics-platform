@@ -74,6 +74,10 @@ en:
   flag_appeals:
     submitted_success: Your appeal has been submitted for review. Thank you!
     already_pending: You already have an open appeal pending review for this item.
+  tag_alerts_controller:
+    turned_on:
+      jobs: "Following #%{tag}, with alerts for new jobs and the stages the team announces (change it in Settings → Notifications)."
+      mock_tests: "Following #%{tag}, with alerts for new mock tests (change it in Settings → Notifications)."
   follows_controller:
     already_followed: already followed
     daily_limit: Daily account follow limit reached!

@@ -22,6 +22,11 @@ module MockExamsHelper
     t("views.mock_exams.difficulty.#{level}", default: level.to_s.humanize)
   end
 
+  # "English, Hindi" when the published questions can be switched to Hindi, else "English"
+  def mock_exam_languages(hindi)
+    t(hindi ? "views.mock_exams.languages.english_hindi" : "views.mock_exams.languages.english")
+  end
+
   # Questions people ask before starting, answered from the test's own settings (also as FAQPage data)
   def mock_exam_faq(template)
     negative = template.negative_marks_per_wrong.to_f.positive?

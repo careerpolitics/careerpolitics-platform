@@ -14,6 +14,13 @@ RSpec.describe Tags::SuggestedForOnboarding, type: :query do
     expect(result).to match_array(suggested_tags)
   end
 
+  it "puts the exams people prepare for (tags of open jobs and mock tests) first" do
+    exam = create(:tag, name: "bpsc")
+    create(:job_post, tag_list: [exam.name])
+
+    expect(result.first).to eq(exam)
+  end
+
   context "when suggested tags aren't enough" do
     let!(:supported) { create(:tag, supported: true) }
 

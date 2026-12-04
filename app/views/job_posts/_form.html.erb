@@ -23,11 +23,6 @@
                       { include_blank: t("views.job_posts.form.choose") }, class: "crayons-select" %>
     </div>
     <div class="crayons-field">
-      <%= form.label :category, t("views.job_posts.form.category"), class: "crayons-field__label" %>
-      <%= form.select :category, JobPost::CATEGORIES.map { |category| [job_post_category_label(category), category] },
-                      { include_blank: t("views.job_posts.form.choose") }, class: "crayons-select" %>
-    </div>
-    <div class="crayons-field">
       <%= form.label :state, t("views.job_posts.form.state"), class: "crayons-field__label" %>
       <%= form.select :state, JobPost::STATES, { include_blank: t("views.job_posts.form.choose") }, class: "crayons-select" %>
     </div>

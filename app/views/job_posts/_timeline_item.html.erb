@@ -1,13 +1,15 @@
 <%# locals: entry (JobPostsHelper#job_post_timeline) %>
-<li class="job-timeline__item<%= ' job-timeline__item--current' if entry[:current] %><%= ' job-timeline__item--upcoming' if entry[:upcoming] %>">
+<%# id: a stage push opens the page at that stage (#stage-<id>) %>
+<li class="job-timeline__item<%= " job-timeline__item--current" if entry[:current] %><%= " job-timeline__item--upcoming" if entry[:upcoming] %><%= " job-timeline__item--tba" if entry[:update]&.open_ended? %>"<% if entry[:update] %> id="stage-<%= entry[:update].id %>"<% end %>>
   <div class="job-timeline__title">
     <%= entry[:title] %>
     <% if entry[:current] %><span class="job-chip job-chip--new"><%= t("views.job_posts.show.timeline_current") %></span><% end %>
   </div>
   <div class="job-timeline__meta">
-    <%= job_post_stage_label(entry[:kind]) %><% if entry[:date] %> · <%= l(entry[:date], format: :long) %><% end %>
+    <%= job_post_stage_label(entry[:kind]) %> · <%= entry[:date] ? l(entry[:date], format: :long) : t("views.job_posts.show.date_tba") %>
   </div>
-  <% if entry[:notes] %><p class="job-timeline__notes"><%= entry[:notes] %></p><% end %>
+  <%# The note is simple Markdown (job_post_note_html) %>
+  <% if entry[:notes] %><div class="job-timeline__notes"><%= job_post_note_html(entry[:notes]) %></div><% end %>
   <% if entry[:url] %>
     <%# PDFs open in the Android app's own viewer (data-pdf); in browsers in a new tab %>
     <%= link_to entry[:url], class: "job-timeline__link crayons-link", target: "_blank", rel: "noopener nofollow",

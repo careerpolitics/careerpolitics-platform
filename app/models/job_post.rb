@@ -1,11 +1,20 @@
 class JobPost < ApplicationRecord
-  # Replaced by `status`; dropped in the next release (after this one is deployed everywhere)
-  self.ignored_columns += %w[published approved]
+  # published / approved: replaced by `status`. category: replaced by the tags. All dropped in the next release
+  # (after this one is deployed everywhere).
+  self.ignored_columns += %w[published approved category]
 
   # A copy of the notification PDF for when the official site is down (admin upload)
   mount_uploader :notification_mirror, PdfMirrorUploader
 
   include PgSearch::Model
+  include Taggable
+  # Final URL on first publish, kept since; old URLs redirect (#published_for_slug?)
+  include PublishableSlug
+  include PurgesTagHub
+
+  # Up to MAX_TAG_LIST_SIZE existing tags, like posts; the first is the primary tag (the one followed from the job
+  # page). Followers of any of them hear about the job (opt-in push), and they link jobs, posts and mock tests.
+  acts_as_taggable_on :tags
 
   # Optional: kept when the account is deleted
   belongs_to :user, optional: true
@@ -26,8 +35,6 @@ class JobPost < ApplicationRecord
     answer_key: "answer_key"
   }.freeze
 
-  # Fixed lists, so filters and job alerts work. Older posts may still carry free-text values.
-  CATEGORIES = %w[ssc banking railway upsc state_psc police defence teaching engineering medical other].freeze
   STATES = [
     "All India", "Andaman and Nicobar Islands", "Andhra Pradesh", "Arunachal Pradesh", "Assam", "Bihar",
     "Chandigarh", "Chhattisgarh", "Dadra and Nagar Haveli and Daman and Diu", "Delhi", "Goa", "Gujarat",
@@ -38,16 +45,12 @@ class JobPost < ApplicationRecord
   ].freeze
   QUALIFICATION_LEVELS = %w[10th 12th iti diploma graduate post_graduate b_ed].freeze
 
-  # Each category is followed through its tag, so following #ssc brings both posts and SSC jobs (feed, alerts)
-  CATEGORY_TAGS = {
-    "ssc" => "ssc", "banking" => "banking", "railway" => "railway", "upsc" => "upsc", "state_psc" => "psc",
-    "police" => "police", "defence" => "defence", "teaching" => "teaching", "engineering" => "engineering",
-    "medical" => "medical"
-  }.freeze
-
+  MAX_TAG_LIST_SIZE = 4
   CLOSED_LIST_DAYS = 30
   CLOSING_SOON_DAYS = 7
   NEW_DAYS = 3
+  # A stage changed this recently shows as "Updated … ago" on cards
+  RECENTLY_UPDATED_DAYS = 7
   HEX_COLOR = /\A#(\h{3}|\h{6})\z/
 
   validates :title, presence: true
@@ -57,7 +60,6 @@ class JobPost < ApplicationRecord
   validates :vacancies, numericality: { only_integer: true, greater_than: 0 }, allow_nil: true
   validates :age_min, :age_max, numericality: { only_integer: true, in: 10..80 }, allow_nil: true
   validates :salary_min, :salary_max, numericality: { only_integer: true, greater_than_or_equal_to: 0 }, allow_nil: true
-  validates :category, inclusion: { in: CATEGORIES }, allow_blank: true, if: :category_changed?
   validates :state, inclusion: { in: STATES }, allow_blank: true, if: :state_changed?
   # Shown as a colour in style attributes: hex only
   validates :color, format: { with: HEX_COLOR }, allow_blank: true
@@ -67,8 +69,8 @@ class JobPost < ApplicationRecord
   validate :official_urls_format
   validate :qualification_levels_known
   validate :key_dates_format
+  validate :tags_known, if: :tag_list_changed?
 
-  before_validation :generate_slug, on: :create
   before_validation :normalize_lists
   before_save :set_published_at
   before_save :default_expires_at
@@ -80,7 +82,8 @@ class JobPost < ApplicationRecord
   # Open (accepting applications / current); what search and the sitemap show
   scope :available, -> { status_published }
   scope :by_post_type, ->(type) { where(post_type: type) }
-  scope :by_category, ->(category) { where(category: category) }
+  # Tagged with any of [tag_names]
+  scope :tagged_with_any, ->(tag_names) { where("job_posts.tags_array && ARRAY[?]::text[]", Array(tag_names).map(&:to_s)) }
   scope :recent, -> { order(position: :asc, published_at: :desc, created_at: :desc) }
   scope :featured, -> { available.where(featured: true).recent.limit(8).includes(:updates) }
   scope :pending_approval, -> { status_pending }
@@ -90,7 +93,7 @@ class JobPost < ApplicationRecord
   }
 
   pg_search_scope :search_job_posts,
-                  against: %i[title description organization_name category department],
+                  against: %i[title description organization_name department cached_tag_list],
                   using: { tsearch: { prefix: true } }
 
   # Moves posts through their lifecycle (JobPosts::LifecycleWorker).
@@ -98,6 +101,13 @@ class JobPost < ApplicationRecord
     status_scheduled.where(starts_at: ..now).find_each { |post| post.move_to_status!("published") }
     status_published.where(expires_at: ..now).find_each { |post| post.move_to_status!("expired") }
     status_expired.where(expires_at: ..(now - CLOSED_LIST_DAYS.days)).find_each { |post| post.move_to_status!("archived") }
+  end
+
+  # The post an admin URL points at: by slug (what #to_param gives), or by id for old all-digit links. A slug that
+  # starts with digits ("72nd-bpsc-cce-2026") is never read as an id.
+  def self.find_by_param!(param)
+    param = param.to_s
+    find_by(slug: param) || (param.match?(/\A\d+\z/) ? find(param) : raise(ActiveRecord::RecordNotFound))
   end
 
   # A status change from the lifecycle: never left undone because old data fails a newer validation (logged)
@@ -109,28 +119,53 @@ class JobPost < ApplicationRecord
     save(validate: false)
   end
 
-  # The tag this post's category is followed through (nil if the category has no tag on this site)
-  def tag
-    name = CATEGORY_TAGS[category]
-    return unless name
-
-    @tag ||= Tag.find_by(name: name)
+  # The post's tag names, primary first
+  def tag_names
+    tags_array
   end
 
-  # The stage added last (the timeline itself is in date order), if the recruitment has moved past its notice
+  def primary_tag_name
+    tags_array.first
+  end
+
+  # The primary tag (nil if the post has no tags)
+  def primary_tag
+    return unless primary_tag_name
+
+    @primary_tag ||= Tag.find_by(name: primary_tag_name)
+  end
+
+  # The current stage: the one added, or whose date was set or changed, last (the timeline itself is in date order).
+  # nil while the recruitment hasn't moved past its notice.
   def current_update
-    updates.max_by(&:created_at)
+    updates.max_by { |update| [update.current_since || update.created_at, update.id] }
   end
 
-  # A new stage: becomes the post's listing type, keeps the post current until the stage is over, and brings
-  # a closed or archived post back (the recruitment moved on). Called by JobPostUpdate.
-  def stage_added!(update)
-    self.post_type = JobPostUpdate::LISTING_TYPE.fetch(update.kind, post_type)
-    self.exam_date = update.event_date if %w[admit_card exam].include?(update.kind) && update.event_date
-    until_date = update.current_until
-    self.expires_at = [expires_at, until_date&.beginning_of_day].compact.max if until_date
-    self.status = "published" if (status_expired? || status_archived?) && (until_date.nil? || until_date.future?)
+  # The post's listing type, exam date, last date and end, worked out again from its stages. Called by
+  # JobPostUpdate after a stage is added, edited or deleted:
+  # - the current stage gives the listing type (a reopened form makes it an online form again);
+  # - the latest dated online form stage gives the last date ("Applications reopened" sets the new one);
+  # - the latest dated admit card / exam stage gives the exam date;
+  # - the post stays current while any stage does, and indefinitely while an exam, admit card or interview
+  #   stage has no date yet ("date to be announced"); a closed post whose stages are current again is reopened.
+  def recalculate_from_stages!
+    stages = updates.reload.to_a
+    current = current_update
+    self.post_type = JobPostUpdate::LISTING_TYPE.fetch(current.kind, post_type) if current
+
+    form = stages.select { |stage| stage.kind == "online_form" && stage.event_date }.max_by(&:event_date)
+    self.deadline_at = form.event_date.beginning_of_day if form
+    exam = stages.select { |stage| %w[admit_card exam].include?(stage.kind) && stage.event_date }.max_by(&:event_date)
+    self.exam_date = exam.event_date if exam
+
+    if stages.any?
+      self.expires_at = stages_end(stages)
+      @expires_at_from_stages = true # may be nil on purpose (open-ended): no default end
+    end
+    self.status = "published" if (status_expired? || status_archived?) && (expires_at.nil? || expires_at.future?)
     save!
+  ensure
+    @expires_at_from_stages = false
   end
 
   def to_param
@@ -145,9 +180,17 @@ class JobPost < ApplicationRecord
     status_published?
   end
 
-  # Applications closed (or the post is out of date)
+  def published_for_slug?
+    status_published?
+  end
+
+  # Applications closed (or the post is out of date). A recruitment whose current stage is a later one (an exam,
+  # even one whose date is to be announced) isn't closed: it has moved on from its application form.
   def closed?
-    status_expired? || status_archived? || (online_form? && deadline_at.present? && deadline_at.end_of_day.past?)
+    return true if status_expired? || status_archived?
+    return false if current_update && current_update.kind != "online_form"
+
+    online_form? && deadline_at.present? && deadline_at.end_of_day.past?
   end
 
   def online_form?
@@ -160,14 +203,18 @@ class JobPost < ApplicationRecord
     (deadline_at.to_date - Time.zone.today).to_i
   end
 
-  # :closed, :closing_soon, :open (online forms); :exam (admit cards with an upcoming exam); :out (results);
-  # :stage (a later stage such as interview or medical, see #current_update)
+  # :closed, :closing_soon, :open (online forms); :exam (an exam or admit card with an upcoming exam);
+  # :awaiting (the exam was held, the result isn't out); :tba (the current stage's date is to be announced);
+  # :out (results); :stage (a later stage such as interview or medical, see #current_update)
   def display_status
     return :closed if status_expired? || status_archived?
 
     update = current_update
     if update && update.kind != "online_form"
-      return :exam if %w[admit_card exam].include?(update.kind) && update.event_date && update.event_date >= Time.zone.today
+      return :tba if update.open_ended?
+      if %w[admit_card exam].include?(update.kind) && update.event_date
+        return update.event_date >= Time.zone.today ? :exam : :awaiting
+      end
       return :out if %w[result final_result answer_key].include?(update.kind)
 
       return :stage
@@ -192,6 +239,13 @@ class JobPost < ApplicationRecord
 
   def new?
     published_at.present? && published_at > NEW_DAYS.days.ago
+  end
+
+  # When the current stage was added or its date changed, if that was within RECENTLY_UPDATED_DAYS (cards show
+  # "Updated 2 days ago: admit card"); nil otherwise
+  def recently_updated_at
+    since = current_update&.then { |update| update.current_since || update.created_at }
+    since if since && since > RECENTLY_UPDATED_DAYS.days.ago
   end
 
   # [{ label:, date: Date }], oldest first: the structured list, else what the older fields say
@@ -231,13 +285,25 @@ class JobPost < ApplicationRecord
     nil
   end
 
+  # Open jobs sharing any of this post's tags, the most shared tags first (or of the same type, without tags)
   def related_jobs(limit: 4)
-    JobPost.available
-      .where.not(id: id)
-      .where(category.present? ? { category: category } : { post_type: post_type })
-      .recent
-      .limit(limit)
-      .includes(:updates)
+    scope = JobPost.available.where.not(id: id)
+    scope = if tag_names.any?
+              scope.tagged_with_any(tag_names).reorder(Arel.sql(JobPost.sanitize_sql_array([
+                "cardinality(ARRAY(SELECT unnest(job_posts.tags_array) INTERSECT SELECT unnest(ARRAY[?]::text[]))) DESC",
+                tag_names,
+              ])))
+            else
+              scope.where(post_type: post_type)
+            end
+    scope.order(position: :asc, published_at: :desc, created_at: :desc).limit(limit).includes(:updates)
+  end
+
+  # Published mock tests sharing any of this post's tags ("Practise for this exam")
+  def related_mock_exams(limit: 3)
+    return MockExamTemplate.none if tag_names.empty?
+
+    MockExamTemplate.active_published.tagged_with_any(tag_names).order(created_at: :desc).limit(limit)
   end
 
   def employment_type_schema_value
@@ -253,6 +319,16 @@ class JobPost < ApplicationRecord
   end
 
   private
+
+  # Until when the stages keep the post current: open-ended (nil) while an exam-like stage has no date yet;
+  # otherwise the latest end of any stage, never before the day after the post's own last date
+  def stages_end(stages)
+    return if stages.any?(&:open_ended?)
+
+    ends = stages.filter_map(&:current_until)
+    ends << deadline_at.to_date.tomorrow if online_form? && deadline_at
+    ends.max&.beginning_of_day
+  end
 
   def external_link?
     link.to_s.match?(%r{\Ahttps?://}) && article_path.nil?
@@ -287,6 +363,16 @@ class JobPost < ApplicationRecord
     errors.add(:key_dates, "must be a list of dates")
   end
 
+  # Existing tags only (a typo such as #bpsc_exam would silently reach nobody), at most MAX_TAG_LIST_SIZE
+  def tags_known
+    names = tag_list.to_a
+    if names.size > MAX_TAG_LIST_SIZE
+      errors.add(:tag_list, I18n.t("models.job_post.too_many_tags", count: MAX_TAG_LIST_SIZE))
+    end
+    unknown = names - Tag.where(name: names).pluck(:name)
+    errors.add(:tag_list, I18n.t("models.job_post.unknown_tags", tags: unknown.join(", "))) if unknown.any?
+  end
+
   def normalize_lists
     self.qualification_levels = Array(qualification_levels).compact_blank.uniq
     return unless key_dates.is_a?(Array)
@@ -299,20 +385,8 @@ class JobPost < ApplicationRecord
     end
   end
 
-  def generate_slug
-    return if slug.present? || title.blank?
-
-    base_slug = title.parameterize
-    self.slug = base_slug
-    counter = 1
-    while JobPost.exists?(slug: slug)
-      self.slug = "#{base_slug}-#{counter}"
-      counter += 1
-    end
-  end
-
-  # Followers of the category's tag hear about a new post once, when it's first published (not when a new
-  # stage reopens it: the people who saved it are told about stages)
+  # Followers of the post's tags hear about a new post once, when it's first published (not when a new stage
+  # reopens it: stages reach them only when the team announces one, JobPostUpdate#announce)
   def newly_published?
     return false unless saved_change_to_status? && status_published?
 
@@ -329,7 +403,8 @@ class JobPost < ApplicationRecord
 
   # Online forms close the day after the last date; admit cards after the exam; others when archived
   def default_expires_at
-    return if will_save_change_to_expires_at? && expires_at.present? # set on purpose (a new stage)
+    return if @expires_at_from_stages
+    return if will_save_change_to_expires_at? && expires_at.present? # set on purpose
     return if expires_at.present? && !deadline_at_changed? && !exam_date_changed?
 
     candidate = if online_form? && deadline_at
@@ -343,7 +418,6 @@ class JobPost < ApplicationRecord
     self.expires_at = deadline_at_changed? || expires_at.nil? ? candidate : [expires_at, candidate].max
   end
 
-  # The old flags, kept for one release so anything still reading them sees the same thing
   # "Last date extended" (common for government jobs): a closed post whose end moved into the future is open again
   def reopen_if_extended
     return unless status_expired? || status_archived?

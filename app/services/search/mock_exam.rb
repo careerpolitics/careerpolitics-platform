@@ -25,7 +25,9 @@ module Search
           total_questions: template.total_questions,
           duration_minutes: template.duration_minutes,
           difficulty_level: template.difficulty_level,
+          # The primary tag (the Android app reads it), and all of them
           tag_name: template.tag&.name,
+          tag_names: template.tag_names,
           published_at: template.created_at,
           readable_publish_date: template.created_at&.strftime("%b %e"),
           published_timestamp: template.created_at&.iso8601,

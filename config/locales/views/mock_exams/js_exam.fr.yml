@@ -1,0 +1,113 @@
+fr:
+  views:
+    mock_exams:
+      js:
+        exam:
+          loading: Chargement de votre examen…
+          offline_unsaved: Vous êtes hors ligne et ce test n'est pas encore enregistré sur cet appareil. Réessayez une fois de retour en ligne.
+          try_again: Réessayer
+          leave: Quitter le test
+          section_of: Section %{index} sur %{count}
+          waiting:
+            one: "%{count} réponse en attente"
+            other: "%{count} réponses en attente"
+          sync:
+            saved: Enregistré
+            saving: Enregistrement…
+            offline: "Hors ligne · %{waiting}"
+            not_saved: "Pas encore enregistré · %{waiting}"
+          time_left: Temps restant
+          section_time_left: Temps restant dans cette section
+          section: Section
+          progress: Progression
+          calculator: Calculatrice
+          scratchpad: Brouillon
+          show_hindi: Afficher en hindi
+          show_english: Afficher en anglais
+          fullscreen: Plein écran
+          exit_fullscreen: Quitter le plein écran
+          submit: Envoyer
+          next_section: Section suivante
+          last_section: dernière section
+          next_section_hint: la section suivante s'ouvre quand le temps de celle-ci est écoulé ou quand vous passez à la suite
+          dismiss: Ignorer
+          mark_for_review: Marquer pour révision
+          marked_for_review: Marquée pour révision
+          marked: Marquée
+          review: Révision
+          clear: Effacer
+          prev: Préc.
+          save_next: Enregistrer et suivante
+          review_all: Tout revoir
+          close: Fermer
+          all_questions: Toutes les questions
+          question_list: Liste des questions
+          notices:
+            session_ended: Votre session a expiré. Reconnectez-vous (dans un autre onglet) ; vos réponses sont conservées sur cet appareil.
+            offline_submit: Vous êtes hors ligne. Vos réponses sont conservées sur cet appareil ; envoyez à nouveau une fois de retour en ligne.
+            time_up_offline: "Temps écoulé. Vous êtes hors ligne : votre test est envoyé avec les réponses enregistrées jusqu'ici."
+            submit_failed: Échec de l'envoi. Vérifiez votre connexion et réessayez.
+            next_section_offline: Impossible de joindre le serveur. La section suivante s'ouvrira une fois de retour en ligne.
+          submit_dialog:
+            title: Envoyer l'examen ?
+            answered: Vous avez répondu à %{answered} questions sur %{total}.
+            marked:
+              one: 1 est marquée pour révision.
+              other: "%{count} sont marquées pour révision."
+            unanswered:
+              one: 1 question est encore sans réponse.
+              other: "%{count} questions sont encore sans réponse."
+            final: Vous ne pourrez plus modifier vos réponses après l'envoi.
+            cancel: Annuler
+            submitting: Envoi…
+          section_dialog:
+            title: Passer à la section suivante ?
+            body: Vous avez répondu à %{answered} questions sur %{total} dans %{section}. Vous ne pourrez pas revenir à cette section.
+            stay: Rester
+          fullscreen_prompt:
+            title: Passer le test en plein écran ?
+            body: Appuyez sur Échap à tout moment pour quitter le plein écran.
+            enter: Passer en plein écran
+            skip: Non merci
+        timer:
+          left:
+            one: 1 minute restante
+            other: "%{count} minutes restantes"
+        palette:
+          heading: Toutes les questions
+          questions: Questions
+          section: "Section %{index} : %{name}"
+          question: "Question %{number} : %{status}"
+          question_closed: "Question %{number} : %{status}, section fermée"
+          legend: Légende
+          legend_item: "%{status} (%{count})"
+          status:
+            answered: Répondue
+            review: Marquée pour révision
+            not_answered: Sans réponse
+            not_visited: Non visitée
+            answered_review: Répondue et marquée
+        question:
+          number: Q. %{number}
+          position: "%{number} sur %{total}"
+          hindi_fallback: Le hindi n'est pas encore disponible pour cette question — affichage en anglais.
+          correct: Bonne réponse
+          wrong: Votre réponse, fausse
+          explanation: Explication
+          solution_steps: Étapes de la solution
+        calculator:
+          title: Calculatrice
+          close: Fermer la calculatrice
+          memory_clear: Effacer la mémoire
+          memory_recall: Rappel mémoire
+          memory_store: Mettre en mémoire
+          memory_add: Ajouter à la mémoire
+          clear_all: Tout effacer
+          sign: Changer de signe
+          square_root: Racine carrée
+          square: Carré
+        scratchpad:
+          title: Brouillon
+          clear: Effacer
+          close: Fermer le brouillon
+          placeholder: Utilisez cet espace pour vos calculs…

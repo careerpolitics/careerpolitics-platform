@@ -2,6 +2,34 @@ pt:
   services:
     notifications:
       push_notifications:
+        job:
+          alert_title: "Nova vaga em #%{tag}"
+          update_title: "Nova atualização: %{stage}"
+          date_changed_title: "%{stage}: data alterada"
+          date_tba_title: "%{stage}: nova data a ser anunciada"
+          date_change: "%{from} → %{to}"
+          was_date: "antes: %{date}"
+          last_date: "Data limite: %{date}"
+        mock_exam:
+          new_set_title: "Novo conjunto em #%{tag}"
+          new_test_title: "Novo simulado em #%{tag}"
+          new_set_body: "%{title} · %{questions} questões, %{minutes} min"
+          finish_title: "Termine seu simulado: faltam %{minutes} minutos"
+          finish_body: "%{title} · %{answered} de %{total} respondidas"
+        post:
+          from_user_title: "Nova postagem de %{name}"
+        weekly_digest:
+          title: "Sua semana: principais postagens em %{tags}"
+          title_no_posts: "Sua semana em %{tags}"
+          jobs:
+            one: "%{count} nova vaga"
+            other: "%{count} novas vagas"
+          jobs_closing:
+            one: "%{count} nova vaga (%{closing} encerra esta semana)"
+            other: "%{count} novas vagas (%{closing} encerram esta semana)"
+          mock_tests:
+            one: "%{count} novo simulado"
+            other: "%{count} novos simulados"
         comment:
           reply_title: "Resposta de @%{username}"
           article_title: "Novo comentário de @%{username}"

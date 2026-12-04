@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_12_01_130500) do
+ActiveRecord::Schema[8.0].define(version: 2026_12_04_100600) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "ltree"
@@ -1207,6 +1207,7 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_01_130500) do
 
   create_table "job_post_updates", force: :cascade do |t|
     t.datetime "created_at", null: false
+    t.datetime "current_since"
     t.date "event_date"
     t.bigint "job_post_id", null: false
     t.string "kind", null: false
@@ -1225,6 +1226,7 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_01_130500) do
     t.string "application_fee"
     t.string "apply_url"
     t.boolean "approved", default: false, null: false
+    t.string "cached_tag_list"
     t.string "category"
     t.string "color"
     t.datetime "created_at", null: false
@@ -1245,6 +1247,7 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_01_130500) do
     t.string "organization_name"
     t.integer "position", default: 0, null: false
     t.string "post_type"
+    t.text "previous_slugs", default: [], null: false, array: true
     t.boolean "published", default: false
     t.datetime "published_at"
     t.text "qualification"
@@ -1259,6 +1262,7 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_01_130500) do
     t.datetime "starts_at"
     t.string "state"
     t.string "status", default: "pending", null: false
+    t.text "tags_array", default: [], null: false, array: true
     t.string "title", null: false
     t.datetime "updated_at", null: false
     t.bigint "user_id"
@@ -1272,6 +1276,7 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_01_130500) do
     t.index ["featured", "published", "approved", "position", "published_at", "created_at"], name: "index_job_posts_on_featured_query", where: "((published = true) AND (approved = true) AND (featured = true))"
     t.index ["position"], name: "index_job_posts_on_position"
     t.index ["post_type"], name: "index_job_posts_on_post_type"
+    t.index ["previous_slugs"], name: "index_job_posts_on_previous_slugs", using: :gin
     t.index ["published"], name: "index_job_posts_on_published"
     t.index ["published", "approved", "post_type", "position", "published_at", "created_at"], name: "index_job_posts_on_available_query", where: "((published = true) AND (approved = true))"
     t.index ["published_at"], name: "index_job_posts_on_published_at"
@@ -1280,6 +1285,7 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_01_130500) do
     t.index ["source_fingerprint"], name: "index_job_posts_on_source_fingerprint", unique: true, where: "(source_fingerprint IS NOT NULL)"
     t.index ["state"], name: "index_job_posts_on_state"
     t.index ["status", "post_type", "published_at"], name: "index_job_posts_on_status_listing"
+    t.index ["tags_array"], name: "index_job_posts_on_tags_array", using: :gin
     t.index ["user_id"], name: "index_job_posts_on_user_id"
   end
 
@@ -1463,6 +1469,7 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_01_130500) do
   create_table "mock_exam_templates", force: :cascade do |t|
     t.boolean "active", default: true
     t.text "ai_prompt_context"
+    t.string "cached_tag_list"
     t.datetime "created_at", null: false
     t.bigint "created_by_id"
     t.text "description"
@@ -1473,20 +1480,24 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_01_130500) do
     t.boolean "has_scratchpad", default: true
     t.decimal "marks_per_correct", precision: 4, scale: 2, default: "2.0"
     t.decimal "negative_marks_per_wrong", precision: 4, scale: 2, default: "0.67"
+    t.text "previous_slugs", default: [], null: false, array: true
     t.boolean "published", default: false
     t.integer "question_display_mode", default: 0, null: false
     t.jsonb "sections_config", default: [], null: false
     t.string "slug", null: false
     t.bigint "subforem_id"
     t.bigint "tag_id"
+    t.text "tags_array", default: [], null: false, array: true
     t.string "title", null: false
     t.integer "total_questions", null: false
     t.datetime "updated_at", null: false
     t.index ["active", "published"], name: "index_mock_exam_templates_on_active_and_published"
     t.index ["created_by_id"], name: "index_mock_exam_templates_on_created_by_id"
+    t.index ["previous_slugs"], name: "index_mock_exam_templates_on_previous_slugs", using: :gin
     t.index ["slug"], name: "index_mock_exam_templates_on_slug", unique: true
     t.index ["subforem_id"], name: "index_mock_exam_templates_on_subforem_id"
     t.index ["tag_id"], name: "index_mock_exam_templates_on_tag_id"
+    t.index ["tags_array"], name: "index_mock_exam_templates_on_tags_array", using: :gin
   end
 
   create_table "navigation_links", force: :cascade do |t|
@@ -2000,6 +2011,15 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_01_130500) do
     t.bigint "user_id", null: false
     t.index ["job_post_id"], name: "index_saved_jobs_on_job_post_id"
     t.index ["user_id", "job_post_id"], name: "index_saved_jobs_on_user_id_and_job_post_id", unique: true
+  end
+
+  create_table "saved_mock_exams", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.bigint "mock_exam_template_id", null: false
+    t.datetime "updated_at", null: false
+    t.bigint "user_id", null: false
+    t.index ["mock_exam_template_id"], name: "index_saved_mock_exams_on_mock_exam_template_id"
+    t.index ["user_id", "mock_exam_template_id"], name: "index_saved_mock_exams_on_user_id_and_mock_exam_template_id", unique: true
   end
 
   create_table "scheduled_automations", force: :cascade do |t|
@@ -2543,10 +2563,10 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_01_130500) do
     t.boolean "mobile_followed_post_notifications", default: false, null: false
     t.integer "mobile_job_alert_mode", default: 1, null: false
     t.boolean "mobile_job_deadline_reminders", default: true, null: false
-    t.boolean "mobile_job_notifications", default: true, null: false
+    t.boolean "mobile_job_notifications", default: false, null: false
     t.boolean "mobile_mention_notifications", default: true, null: false
     t.boolean "mobile_milestone_notifications", default: true, null: false
-    t.boolean "mobile_mock_exam_notifications", default: true, null: false
+    t.boolean "mobile_mock_exam_notifications", default: false, null: false
     t.boolean "mobile_reaction_notifications", default: true, null: false
     t.boolean "mobile_weekly_digest", default: true, null: false
     t.boolean "mod_roundrobin_notifications", default: true, null: false
@@ -2751,6 +2771,8 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_01_130500) do
   add_foreign_key "response_templates", "users"
   add_foreign_key "saved_jobs", "job_posts", on_delete: :cascade
   add_foreign_key "saved_jobs", "users", on_delete: :cascade
+  add_foreign_key "saved_mock_exams", "mock_exam_templates", on_delete: :cascade
+  add_foreign_key "saved_mock_exams", "users", on_delete: :cascade
   add_foreign_key "scheduled_automations", "users"
   add_foreign_key "segmented_users", "audience_segments"
   add_foreign_key "segmented_users", "users"

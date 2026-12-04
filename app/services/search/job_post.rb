@@ -23,7 +23,7 @@ module Search
           path: job.path,
           description: job.description,
           organization_name: job.organization_name,
-          category: job.category,
+          tag_names: job.tag_names,
           post_type: job.post_type,
           # The status chip's text, for the app's search results
           status_text: ApplicationController.helpers.job_post_status_text(job),

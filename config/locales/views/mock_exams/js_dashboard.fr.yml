@@ -1,0 +1,53 @@
+fr:
+  views:
+    mock_exams:
+      js:
+        dashboard:
+          loading: Chargement du tableau de bord…
+          load_failed: Impossible de charger votre tableau de bord.
+          heading: Mes tests blancs
+          all_tests: Tous les tests blancs
+          upgrade:
+            title: Vous avez utilisé vos tests gratuits du jour
+            text: Les membres CP++ peuvent passer des tests illimités.
+            button: Passer à CP++
+          summary:
+            total_attempts: Tentatives au total
+            completed: Terminés
+            best_score: Meilleur score
+            avg_accuracy: Précision moy.
+            streak: Jours consécutifs
+            streak_value: "%{count} j"
+            percent: "%{value} %"
+            none: "—"
+          trend_heading: Vos scores au fil du temps
+          sections_heading: Précision par section
+          attempts_heading: Vos tentatives
+          search_placeholder: Rechercher par nom d'examen…
+          search_label: Rechercher dans vos tentatives
+          performance:
+            label: Performance
+            all: Toutes
+            high: "≥70 %"
+            mid: 40–69 %
+            low: "<40 %"
+          sort:
+            label: Trier
+            newest: Plus récentes
+            oldest: Plus anciennes
+            score_high: Meilleures
+            score_low: Moins bonnes
+            percentile: Centile
+          filtered:
+            one: "%{count} tentative sur %{total}"
+            other: "%{count} tentatives sur %{total}"
+          clear: Effacer
+          empty: Aucune tentative pour l'instant.
+          empty_cta: Commencez votre premier test !
+          no_match: Aucune tentative ne correspond à vos filtres.
+          attempt:
+            score: Score
+            accuracy: Précision
+            percentile: Centile
+            review: Revoir
+            no_date: "—"

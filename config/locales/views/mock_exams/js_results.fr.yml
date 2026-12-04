@@ -1,0 +1,94 @@
+fr:
+  views:
+    mock_exams:
+      js:
+        results:
+          loading: Chargement des résultats…
+          not_available: Résultats indisponibles.
+          heading: Résultats
+          review_all: Revoir toutes les questions
+          back_to_results: Retour aux résultats
+          back_to_test: Retour au test
+          all_mock_tests: Tous les tests blancs
+          showing: "%{shown} questions sur %{total}"
+          filter_section: Section
+          filter_status: Réponses
+          all_sections: Toutes les sections
+          status:
+            all: Toutes
+            correct: Correctes
+            incorrect: Incorrectes
+            unanswered: Sans réponse
+          no_match: Aucune question ne correspond au filtre actuel.
+          stats:
+            accuracy: Précision
+            correct: Correctes
+            incorrect: Incorrectes
+            unanswered: Sans réponse
+            percentile: Centile
+            rank: Rang
+            avg_time: Temps moyen par question
+            questions: Questions
+          seconds:
+            one: "%{count} s"
+            other: "%{count} s"
+          sections: Sections
+          section:
+            correct:
+              one: "%{count} correcte"
+              other: "%{count} correctes"
+            wrong:
+              one: "%{count} fausse"
+              other: "%{count} fausses"
+            unanswered:
+              one: "%{count} sans réponse"
+              other: "%{count} sans réponse"
+            points:
+              one: "%{count} pt"
+              other: "%{count} pts"
+          compare:
+            performance: Votre performance
+            better_than: "Meilleur que %{percent} % des candidats"
+            rank: "Rang n° %{rank} sur %{total} tentatives"
+            distribution: Répartition des scores
+            low: Faible
+            high: Élevé
+            your_score: "Votre score :"
+            section_comparison: Comparaison par section
+            above_average: "%{score} (au-dessus de la moyenne)"
+            below_average: "%{score} (en dessous de la moyenne)"
+            you: Vous
+            avg: Moy.
+            difficulty_breakdown: Répartition par difficulté
+            difficulty:
+              easy: Facile
+              medium: Moyen
+              hard: Difficile
+            difficulty_detail: "Vous : %{you} % | Moy. : %{avg} %"
+            time_analysis: Analyse du temps
+            your_avg: Votre moyenne par question
+            community_avg: Moyenne de la communauté
+            seconds: "%{seconds} s"
+            faster: "Vous êtes %{seconds} s plus rapide que la moyenne par question"
+            slower: "Vous êtes %{seconds} s plus lent que la moyenne par question"
+          leaderboard:
+            loading: Chargement du classement…
+            heading: Classement
+            set_filter: Série
+            all_sets: Toutes les séries
+            set: "Série %{number}"
+            random: Aléatoire
+            filters:
+              all: Depuis toujours
+              month: Ce mois-ci
+              week: Cette semaine
+            empty: Aucune tentative pour cette période.
+            columns:
+              name: Nom
+              set: Série
+              score: Score
+              accuracy: Précision
+              time: Temps
+            you: (vous)
+            rank: "Rang %{rank}"
+            time: "%{minutes} min %{seconds} s"

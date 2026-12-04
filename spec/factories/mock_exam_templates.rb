@@ -46,4 +46,9 @@ FactoryBot.define do
       end
     end
   end
+
+  factory :saved_mock_exam do
+    association :user
+    association :mock_exam_template
+  end
 end

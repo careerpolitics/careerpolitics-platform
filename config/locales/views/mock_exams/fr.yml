@@ -1,0 +1,131 @@
+fr:
+  views:
+    mock_exams:
+      minutes:
+        one: "%{count} min"
+        other: "%{count} min"
+      questions:
+        one: "%{count} question"
+        other: "%{count} questions"
+      free_left:
+        zero: Plus aucun test gratuit aujourd'hui
+        one: 1 test gratuit restant aujourd'hui
+        other: "%{count} tests gratuits restants aujourd'hui"
+      unlimited_cta: Illimité avec CP++
+      languages:
+        english: Anglais
+        english_hindi: Anglais, hindi
+      # Le signet sur les tests (Liste de lecture → Tests blancs) ; un signet uniquement
+      save:
+        save: Enregistrer
+        saved: Enregistré
+        hint: Enregistrer dans votre liste de lecture
+        sign_in: Connectez-vous pour enregistrer des tests
+      difficulty:
+        easy: Facile
+        medium: Moyen
+        hard: Difficile
+        mixed: Mixte
+      index:
+        meta_title: "Tests blancs gratuits pour les examens SSC, UPSC, bancaires et ferroviaires - %{community}"
+        meta_description: Tests blancs complets avec points négatifs, corrigés, en hindi et en anglais, avec centile et rang.
+        heading: Tests blancs
+        tabs:
+          for_you: Pour vous
+          all: Tous
+          attempted: Tentés
+          in_progress: En cours
+        filters: Filtrer
+        exam: Examen
+        any_exam: Tous les examens
+        difficulty: Difficulté
+        any_difficulty: Toutes difficultés
+        fresh: Pas encore tentés
+        apply: Afficher les résultats
+        clear: Effacer
+        close: Fermer
+        remove_filter: "Retirer le filtre : %{filter}"
+        follow: "Suivre #%{tag}"
+        follow_hint: "Suivez #%{tag} pour les nouveaux tests, publications et offres d'emploi."
+        for_you_hint: Des tests pour les tags que vous suivez.
+        count:
+          one: "%{count} test"
+          other: "%{count} tests"
+        empty: Aucun test ici pour l'instant.
+        empty_for_you: Aucun test pour les tags que vous suivez pour l'instant.
+        see_all: Voir tous les tests
+        resume: "Continuer %{title}"
+        resume_hint: "%{answered} sur %{total} répondues · le chronomètre tourne"
+        left: "Il reste %{time}"
+        sets:
+          one: "%{count} série"
+          other: "%{count} séries"
+        taken:
+          one: "%{count} passage"
+          other: "%{count} passages"
+        best: "Meilleur %{score}/%{max}"
+        in_progress: En cours
+        progress_title: Votre progression
+        progress_text: Scores, précision par section et vos jours consécutifs.
+        progress_link: Ouvrir votre tableau de bord
+        sign_in_title: Suivez votre progression
+        sign_in_text: Connectez-vous pour passer des tests, reprendre sur n'importe quel appareil et voir votre rang.
+        sign_in: Se connecter
+      show:
+        meta_description: "%{title} : %{questions}, %{duration}, notation %{marking}. Test blanc gratuit avec corrigés, centile et rang."
+        full_test: Test complet
+        attempts:
+          one: "%{count} tentative"
+          other: "%{count} tentatives"
+        questions: Questions
+        duration: Durée
+        timed_sections: Sections chronométrées
+        marking: Notation
+        marking_value: "%{marking} par question"
+        difficulty: Difficulté
+        languages: Langues
+        updated: "mis à jour le %{date}"
+        tools: Outils
+        calculator: Calculatrice
+        scratchpad: Brouillon
+        sections: Sections et programme
+        section: Section
+        topics: Thèmes
+        section_time: Durée
+        sets: Séries
+        set_best: "Votre meilleur %{score}/%{max} · %{percentile}e centile"
+        set_running: "En cours"
+        set_new: Non tentée
+        start_set: Commencer
+        retake: Repasser
+        retake_hint: Un nouveau passage ne compte pas pour le classement.
+        others: Résultats des autres
+        average: Moyenne
+        top_score: Meilleur score
+        median: Médiane
+        finish_rate: Terminent le test
+        leaderboard: Classement
+        leaderboard_hint: Premières tentatives uniquement.
+        you: Vous
+        recruitments: Recrutements pour cet examen
+        faq: Questions
+        start: Commencer le test
+        resume: "Reprendre · il reste %{time}"
+        resume_notice: "Vous avez ce test en cours : %{answered} sur %{total} répondues."
+        sign_in_to_start: Connectez-vous pour commencer
+        no_sets: La première série est en préparation. Activez les alertes pour le tag pour être prévenu dès qu'elle sera prête.
+        limit_reached: Vous avez utilisé vos 2 tests gratuits du jour.
+        limit_reached_cta: Tests illimités avec CP++
+        share: Partager
+        share_copied: Lien copié
+      faq:
+        negative_q: Y a-t-il des points négatifs ?
+        negative_yes: "Oui : %{marking} pour chaque bonne / mauvaise réponse, comme à l'examen réel. Une question passée vaut 0."
+        negative_no: Non. Une mauvaise réponse vaut 0, comme une question passée.
+        pause_q: Puis-je mettre le test en pause ?
+        pause_a: Le chronomètre continue de tourner, mais chaque réponse est enregistrée au fur et à mesure (même hors ligne), et vous pouvez reprendre sur n'importe quel appareil jusqu'à la fin du temps imparti.
+        timing_q: Comment le test est-il chronométré ?
+        timing_one: "Un seul chronomètre pour tout le test : %{duration}. Il est envoyé automatiquement à la fin du temps imparti."
+        timing_sections: Chaque section a sa propre durée, comme à l'examen réel. À la fin du temps d'une section, la suivante commence et vous ne pouvez pas revenir en arrière.
+        hindi_q: Est-il disponible en hindi ?
+        hindi_a: Oui, vous pouvez basculer chaque question entre l'anglais et le hindi.

@@ -77,6 +77,15 @@ en:
         label: Brand color
         description: Used for backgrounds, borders etc.
     reading_list:
+      tabs:
+        posts: "Posts"
+        jobs: "Jobs"
+        mock_tests: "Mock tests"
+      jobs_hint: "Each job shows where it is now, closing soonest first. Saving is a bookmark: follow a job's tags for alerts."
+      jobs_empty: "No saved jobs yet."
+      browse_jobs: "Browse jobs"
+      tests_empty: "No saved mock tests yet."
+      browse_tests: "Browse mock tests"
       meta:
         title: Reading List
         description: My saved posts.

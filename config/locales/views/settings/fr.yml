@@ -172,6 +172,7 @@ fr:
         general: General notifications
         general_desc_html: Notifications that only appear on the %{page}.
         mobile: Mobile notifications
+        follow_pushes_note: "Les notifications sur ce que vous suivez (nouvelles publications, offres, tests blancs) restent désactivées tant que vous ne les activez pas. Ensemble, elles sont limitées à %{count} par jour."
         moderator: Moderator notifications
         page: notifications page
         save: Save

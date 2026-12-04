@@ -12,6 +12,15 @@ en:
         one: 1 free test left today
         other: "%{count} free tests left today"
       unlimited_cta: Unlimited with CP++
+      languages:
+        english: English
+        english_hindi: English, Hindi
+      # The bookmark on tests (Reading List → Mock tests); a bookmark only
+      save:
+        save: Save
+        saved: Saved
+        hint: Save to your Reading List
+        sign_in: Log in to save tests
       difficulty:
         easy: Easy
         medium: Medium
@@ -74,6 +83,8 @@ en:
         marking: Marking
         marking_value: "%{marking} per question"
         difficulty: Difficulty
+        languages: Languages
+        updated: "updated %{date}"
         tools: Tools
         calculator: Calculator
         scratchpad: Scratchpad
@@ -102,7 +113,7 @@ en:
         resume: Resume · %{time} left
         resume_notice: "You have this test in progress: %{answered} of %{total} answered."
         sign_in_to_start: Log in to start
-        no_sets: The first set is being prepared. Follow the tag to hear when it's ready.
+        no_sets: The first set is being prepared. Get alerts for the tag to hear when it's ready.
         limit_reached: You've used today's 2 free tests.
         limit_reached_cta: Get unlimited tests with CP++
         share: Share

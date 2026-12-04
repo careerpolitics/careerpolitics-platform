@@ -40,7 +40,8 @@ module MockExams
           path: "/mock_exams/#{template.slug}/attempts/#{attempt.id}", target_type: "MockExamAttempt",
           target_id: attempt.id, group_key: "mock_attempt_#{attempt.id}",
         ),
-        preference_key: :mobile_mock_exam_notifications,
+        # About the person's own attempt: not behind the opt-in for new tests (the Android "Mock tests" channel mutes it)
+        preference_key: nil,
       )
     end
   end

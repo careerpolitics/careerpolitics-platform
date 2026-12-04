@@ -35,9 +35,7 @@ module Settings
     setting :periodic_email_digest, type: :integer, default: 2
 
     # Push notifications (the person chooses which ones in Settings -> Notifications; these are the numbers)
-    setting :push_job_digest_hour_utc, type: :integer, default: 2 # 02:30 UTC = 8 am IST
-    setting :push_job_alert_daily_limit, type: :integer, default: 3
-    setting :push_job_deadline_reminder_days, type: :string, default: "3,1"
+    # One daily limit for every push that comes from follows: new posts, jobs, stage announcements, mock tests
     setting :push_followed_posts_daily_limit, type: :integer, default: 3
     setting :push_weekly_digest_wday, type: :integer, default: 0 # 0 = Sunday
     setting :push_weekly_digest_hour_utc, type: :integer, default: 4 # 04:30 UTC = 10 am IST

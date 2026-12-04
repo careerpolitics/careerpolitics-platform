@@ -10,13 +10,21 @@ class JobPostsController < ApplicationController
   # One list with type tabs and filters (JobPosts::ListingQuery), all in the URL
   def index
     @filters = JobPosts::ListingQuery.filters_from(params)
-    @job_posts = JobPosts::ListingQuery.call(@filters).page(params[:page]).per(PER_PAGE)
-    tab_base = JobPosts::ListingQuery.call(@filters, ignore_type: true)
+    # "For you": jobs in the tags the person follows (this page isn't edge-cached, so a per-person list is safe)
+    @followed_tag_names = current_user ? current_user.cached_followed_tag_names : []
+    @job_posts = JobPosts::ListingQuery.call(@filters, followed_tag_names: @followed_tag_names).page(params[:page]).per(PER_PAGE)
+    tab_base = JobPosts::ListingQuery.call(@filters, ignore_type: true, followed_tag_names: @followed_tag_names)
     @type_counts = tab_base.reorder(nil).group(:post_type).count
     @type_counts_total = @type_counts.values.sum
     @featured_job_posts = filters_applied? ? JobPost.none : JobPost.featured
     @closing_soon = JobPost.closing_soon.reorder(:deadline_at).limit(5)
     @saved_ids = saved_ids_for(@job_posts + @featured_job_posts)
+    # The list filtered by a tag offers "Get alerts for #tag" (follow + job pushes in one tap)
+    @filter_tag = Tag.find_by(name: @filters[:tag]) if @filters[:tag]
+    @for_you_count = for_you_count
+    @all_count = @filters[:filter] ? JobPosts::ListingQuery.call(@filters.except(:filter), ignore_type: true).reorder(nil).count : @type_counts_total
+    @tag_options = tags_in_use
+    @job_alerts_on = job_alerts_on?
   end
 
   # Draft, pending and scheduled posts only for their author and admins; closed ones stay reachable
@@ -27,12 +35,9 @@ class JobPostsController < ApplicationController
 
     @related_job_posts = @job_post.related_jobs
     @saved_ids = saved_ids_for([@job_post] + @related_job_posts.to_a)
-    # Practice for this exam: mock tests with the same tag
-    @mock_exams = if @job_post.tag
-                    MockExamTemplate.active_published.where(tag_id: @job_post.tag.id).order(created_at: :desc).limit(3)
-                  else
-                    MockExamTemplate.none
-                  end
+    # Practice for this exam: mock tests sharing any of the job's tags
+    @mock_exams = @job_post.related_mock_exams
+    @job_alerts_on = job_alerts_on?
   end
 
   def new
@@ -107,8 +112,16 @@ class JobPostsController < ApplicationController
 
   private
 
+  # A URL an admin changed on purpose redirects (301) to the current one
   def set_job_post
-    @job_post = JobPost.find_by!(slug: params[:slug] || params[:id])
+    slug = params[:slug] || params[:id]
+    @job_post = JobPost.find_by(slug: slug)
+    return if @job_post
+
+    moved = JobPost.find_by_previous_slug(slug)
+    raise ActiveRecord::RecordNotFound unless moved && action_name == "show"
+
+    redirect_to job_post_path(moved), status: :moved_permanently
   end
 
   def filters_applied?
@@ -121,6 +134,23 @@ class JobPostsController < ApplicationController
     current_user.saved_jobs.where(job_post_id: job_posts.map(&:id)).pluck(:job_post_id).to_set
   end
 
+  def for_you_count
+    return 0 if @followed_tag_names.empty?
+
+    JobPosts::ListingQuery.call(@filters.except(:type).merge(filter: "following"), followed_tag_names: @followed_tag_names).reorder(nil).count
+  end
+
+  # The tags of open jobs, the most used first (the sidebar's tag filter)
+  def tags_in_use
+    names = JobPost.available.pluck(:tags_array).flatten.tally.sort_by { |name, count| [-count, name] }.first(40).map(&:first)
+    names << @filters[:tag] if @filters[:tag] && names.exclude?(@filters[:tag])
+    names
+  end
+
+  def job_alerts_on?
+    current_user&.notification_setting&.mobile_job_notifications || false
+  end
+
   def admin?
     current_user&.any_admin?
   end
@@ -130,7 +160,8 @@ class JobPostsController < ApplicationController
   end
 
   def job_post_params
-    params.require(:job_post).permit(:title, :description, :post_type, :category, :state, :organization_name,
+    # No tags here: an admin tags a suggestion when reviewing it
+    params.require(:job_post).permit(:title, :description, :post_type, :state, :organization_name,
                                      :department, :location, :deadline_at, :exam_date, :employment_type,
                                      :salary_range, :qualification, :vacancies, :link, :apply_url,
                                      :notification_url, :official_website, :source_name, :source_url,

@@ -130,6 +130,7 @@ class User < ApplicationRecord
   # Job pages stay (saved jobs, search, links people shared); only the link to the account goes
   has_many :job_posts, dependent: :nullify
   has_many :saved_jobs, dependent: :delete_all
+  has_many :saved_mock_exams, dependent: :delete_all
   has_many :listings, dependent: :destroy
   has_many :mentions, dependent: :delete_all
   has_many :notes, as: :noteable, inverse_of: :noteable, dependent: :delete_all

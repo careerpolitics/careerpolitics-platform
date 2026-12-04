@@ -74,6 +74,10 @@ pt:
   flag_appeals:
     submitted_success: Seu recurso foi enviado para análise. Obrigado!
     already_pending: Você já tem um recurso aberto pendente de análise para este item.
+  tag_alerts_controller:
+    turned_on:
+      jobs: "Seguindo #%{tag}, com alertas de novas vagas e das etapas anunciadas (altere em Configurações → Notificações)."
+      mock_tests: "Seguindo #%{tag}, com alertas de novos simulados (altere em Configurações → Notificações)."
   follows_controller:
     already_followed: já seguido
     daily_limit: Limite diário de seguidores de conta atingido!

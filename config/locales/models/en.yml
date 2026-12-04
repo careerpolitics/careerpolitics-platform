@@ -103,6 +103,9 @@ en:
       issue_not_found: Issue %{issue_id} not found
     html_variant:
       no_edits: cannot change once published and approved
+    job_post:
+      too_many_tags: "can have at most %{count} tags"
+      unknown_tags: "has tags that don't exist: %{tags}"
     identity:
       no_email_msg: No email found. Please relink your %{provider} account to avoid errors.
     listing:

@@ -77,6 +77,15 @@ fr:
         label: Brand color
         description: Used for backgrounds, borders etc.
     reading_list:
+      tabs:
+        posts: "Publications"
+        jobs: "Offres"
+        mock_tests: "Tests blancs"
+      jobs_hint: "Chaque offre montre où elle en est, les plus proches de la date limite d'abord. Enregistrer est un marque-page : suivez les tags d'une offre pour les alertes."
+      jobs_empty: "Aucune offre enregistrée pour l'instant."
+      browse_jobs: "Voir les offres"
+      tests_empty: "Aucun test blanc enregistré pour l'instant."
+      browse_tests: "Voir les tests blancs"
       meta:
         title: Reading List
         description: My saved posts.

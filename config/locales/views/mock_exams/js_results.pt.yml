@@ -1,0 +1,94 @@
+pt:
+  views:
+    mock_exams:
+      js:
+        results:
+          loading: Carregando resultados…
+          not_available: Resultados indisponíveis.
+          heading: Resultados
+          review_all: Revisar todas as questões
+          back_to_results: Voltar aos resultados
+          back_to_test: Voltar ao teste
+          all_mock_tests: Todos os simulados
+          showing: "%{shown} de %{total} questões"
+          filter_section: Seção
+          filter_status: Respostas
+          all_sections: Todas as seções
+          status:
+            all: Todas
+            correct: Corretas
+            incorrect: Incorretas
+            unanswered: Sem resposta
+          no_match: Nenhuma questão corresponde ao filtro atual.
+          stats:
+            accuracy: Precisão
+            correct: Corretas
+            incorrect: Incorretas
+            unanswered: Sem resposta
+            percentile: Percentil
+            rank: Classificação
+            avg_time: Tempo médio por questão
+            questions: Questões
+          seconds:
+            one: "%{count}s"
+            other: "%{count}s"
+          sections: Seções
+          section:
+            correct:
+              one: "%{count} correta"
+              other: "%{count} corretas"
+            wrong:
+              one: "%{count} errada"
+              other: "%{count} erradas"
+            unanswered:
+              one: "%{count} sem resposta"
+              other: "%{count} sem resposta"
+            points:
+              one: "%{count} pt"
+              other: "%{count} pts"
+          compare:
+            performance: Seu desempenho
+            better_than: "Melhor que %{percent}% dos candidatos"
+            rank: "Posição nº %{rank} de %{total} tentativas"
+            distribution: Distribuição das pontuações
+            low: Baixa
+            high: Alta
+            your_score: "Sua pontuação:"
+            section_comparison: Comparação por seção
+            above_average: "%{score} (acima da média)"
+            below_average: "%{score} (abaixo da média)"
+            you: Você
+            avg: Média
+            difficulty_breakdown: Desempenho por dificuldade
+            difficulty:
+              easy: Fácil
+              medium: Médio
+              hard: Difícil
+            difficulty_detail: "Você: %{you}% | Média: %{avg}%"
+            time_analysis: Análise de tempo
+            your_avg: Sua média por questão
+            community_avg: Média da comunidade
+            seconds: "%{seconds}s"
+            faster: "Você é %{seconds}s mais rápido que a média por questão"
+            slower: "Você é %{seconds}s mais lento que a média por questão"
+          leaderboard:
+            loading: Carregando ranking…
+            heading: Ranking
+            set_filter: Conjunto
+            all_sets: Todos os conjuntos
+            set: "Conjunto %{number}"
+            random: Aleatório
+            filters:
+              all: Todos os tempos
+              month: Este mês
+              week: Esta semana
+            empty: Nenhuma tentativa neste período.
+            columns:
+              name: Nome
+              set: Conjunto
+              score: Pontuação
+              accuracy: Precisão
+              time: Tempo
+            you: (você)
+            rank: "Posição %{rank}"
+            time: "%{minutes}min %{seconds}s"

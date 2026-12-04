@@ -1,5 +1,7 @@
 module Admin
   class JobPostsController < Admin::ApplicationController
+    include TagListParam
+
     layout "admin"
 
     PER_PAGE = 50
@@ -8,21 +10,21 @@ module Admin
     before_action :find_job_post, only: %i[show edit update destroy approve duplicate]
 
     JOB_POST_ALLOWED_PARAMS = [
-      :title, :description, :post_type, :link, :color, :category, :state, :organization_name, :department,
+      :title, :description, :post_type, :link, :color, :tag_list, :state, :organization_name, :department,
       :location, :deadline_at, :exam_date, :starts_at, :expires_at, :employment_type, :salary_range,
       :salary_min, :salary_max, :age_min, :age_max, :application_fee, :qualification, :vacancies, :apply_url,
       :notification_url, :notification_mirror, :remove_notification_mirror, :official_website, :source_name,
-      :source_url, :status, :position, :featured,
+      :source_url, :status, :position, :featured, :slug,
       { qualification_levels: [], key_dates: %i[label date] }
     ].freeze
 
-    # Tabs by status, search, filters by type / category / "last date within 7 days"
+    # Tabs by status, search, filters by type / tag / "last date within 7 days"
     def index
       @status_counts = JobPost.group(:status).count
       @job_posts = JobPost.includes(:user).order(created_at: :desc)
       @job_posts = @job_posts.where(status: params[:status]) if JobPost::STATUSES.include?(params[:status])
       @job_posts = @job_posts.where(post_type: params[:post_type]) if JobPost::POST_TYPES.value?(params[:post_type])
-      @job_posts = @job_posts.where(category: params[:category]) if params[:category].present?
+      @job_posts = @job_posts.tagged_with_any(params[:tag].to_s.delete_prefix("#").downcase) if params[:tag].present?
       if params[:expiring].present?
         @job_posts = @job_posts.where(deadline_at: Time.current.beginning_of_day..JobPost::CLOSING_SOON_DAYS.days.from_now)
       end
@@ -75,7 +77,8 @@ module Admin
     def duplicate
       copy = @job_post.dup
       copy.assign_attributes(slug: nil, status: "draft", title: "#{@job_post.title} (copy)", published_at: nil,
-                             featured: false, user: current_user, source_fingerprint: nil)
+                             featured: false, user: current_user, source_fingerprint: nil, previous_slugs: [],
+                             tag_list: @job_post.tag_names)
       if copy.save
         redirect_to edit_admin_job_post_path(copy), notice: "Copied as a draft."
       else
@@ -115,7 +118,7 @@ module Admin
     private
 
     def find_job_post
-      @job_post = JobPost.find(params[:id])
+      @job_post = JobPost.find_by_param!(params[:id])
     end
 
     # "Save draft" / "Schedule" / "Publish" buttons
@@ -127,6 +130,7 @@ module Admin
     def job_post_attributes
       attributes = params.require(:job_post).permit(JOB_POST_ALLOWED_PARAMS).to_h
       attributes["key_dates"] = Array(attributes["key_dates"]).map(&:to_h) if attributes.key?("key_dates")
+      attributes["tag_list"] = parse_tag_list(attributes["tag_list"]) if attributes.key?("tag_list")
       attributes
     end
   end

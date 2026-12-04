@@ -2,6 +2,34 @@ fr:
   services:
     notifications:
       push_notifications:
+        job:
+          alert_title: "Nouvel emploi dans #%{tag}"
+          update_title: "Nouvelle mise à jour : %{stage}"
+          date_changed_title: "%{stage} : date modifiée"
+          date_tba_title: "%{stage} : nouvelle date à annoncer"
+          date_change: "%{from} → %{to}"
+          was_date: "auparavant le %{date}"
+          last_date: "Date limite : %{date}"
+        mock_exam:
+          new_set_title: "Nouvelle série dans #%{tag}"
+          new_test_title: "Nouveau test blanc dans #%{tag}"
+          new_set_body: "%{title} · %{questions} questions, %{minutes} min"
+          finish_title: "Terminez votre test : il reste %{minutes} minutes"
+          finish_body: "%{title} · %{answered} sur %{total} répondues"
+        post:
+          from_user_title: "Nouvelle publication de %{name}"
+        weekly_digest:
+          title: "Votre semaine : meilleures publications dans %{tags}"
+          title_no_posts: "Votre semaine dans %{tags}"
+          jobs:
+            one: "%{count} nouvel emploi"
+            other: "%{count} nouveaux emplois"
+          jobs_closing:
+            one: "%{count} nouvel emploi (%{closing} clôture cette semaine)"
+            other: "%{count} nouveaux emplois (%{closing} clôturent cette semaine)"
+          mock_tests:
+            one: "%{count} nouveau test blanc"
+            other: "%{count} nouveaux tests blancs"
         comment:
           reply_title: "Réponse de @%{username}"
           article_title: "Nouveau commentaire de @%{username}"

@@ -5,8 +5,8 @@ class MockExamsController < ApplicationController
   # Signed-out pages are the same for everyone (edge-cached); signed in, they show the person's progress
   before_action :set_cache_control_headers, only: %i[index show], unless: -> { request.format.json? || user_signed_in? }
   # The list and the test pages are public (search engines too); starting a test needs an account
-  before_action :authenticate_user!, only: %i[dashboard sets leaderboard stats]
-  before_action :set_template_by_slug, only: %i[show leaderboard stats sets]
+  before_action :authenticate_user!, only: %i[dashboard sets leaderboard stats save]
+  before_action :set_template_by_slug, only: %i[show leaderboard stats sets save]
 
   rescue_from ActiveRecord::RecordNotFound do
     render file: Rails.public_path.join("404.html"), layout: false, status: :not_found
@@ -113,6 +113,22 @@ class MockExamsController < ApplicationController
     end
   end
 
+  # Bookmark / remove the bookmark (toggle): the Reading List's "Mock tests" tab. A bookmark only, no notifications.
+  # Plain form post, so it works without JavaScript; JSON for scripts.
+  def save
+    saved = current_user.saved_mock_exams.find_by(mock_exam_template: @template)
+    begin
+      saved ? saved.destroy : current_user.saved_mock_exams.create!(mock_exam_template: @template)
+    rescue ActiveRecord::RecordNotUnique
+      # A double tap saved it a moment ago
+    end
+
+    respond_to do |format|
+      format.html { redirect_back fallback_location: mock_exam_path(@template.slug) }
+      format.json { render json: { saved: saved.nil? } }
+    end
+  end
+
   private
 
   def build_sets_data
@@ -195,7 +211,8 @@ class MockExamsController < ApplicationController
       .order(Arel.sql("mock_exam_template_id, total_score DESC NULLS LAST"))
       .index_by(&:mock_exam_template_id)
 
-    for_you = base.joins(:tag).where(tags: { name: @followed_tag_names })
+    # Tests sharing any tag with the ones the person follows
+    for_you = base.tagged_with_any(@followed_tag_names)
     @tab_counts = {
       "for_you" => @followed_tag_names.any? ? for_you.count : 0,
       "all" => base.count,
@@ -210,7 +227,7 @@ class MockExamsController < ApplicationController
             when "in_progress" then base.where(id: @running.map(&:mock_exam_template_id))
             else base
             end
-    scope = scope.where(tag_id: Tag.where(name: @filters[:tag]).select(:id)) if @filters[:tag]
+    scope = scope.tagged_with_any(@filters[:tag]) if @filters[:tag]
     scope = scope.where(difficulty_level: @filters[:difficulty]) if MockExamTemplate.difficulty_levels.key?(@filters[:difficulty])
     scope = scope.where.not(id: @bests.keys) if @filters[:fresh] && @bests.any?
     @templates = scope.includes(:tag, :mock_exam_template_stat).order(created_at: :desc).page(params[:page]).per(PER_PAGE)
@@ -220,22 +237,35 @@ class MockExamsController < ApplicationController
                           .where.not(pool_set: nil)
                           .group(:mock_exam_template_id)
                           .distinct.count(:pool_set)
-    @filter_tags = Tag.where(id: base.select(:tag_id)).order(:name)
+    @filter_tags = Tag.where(name: base.pluck(:tags_array).flatten.uniq).order(:name)
     @filter_tag = @filters[:tag] && Tag.find_by(name: @filters[:tag])
-    @jobs_by_tag = open_jobs_by_tag(@templates.filter_map { |template| template.tag&.name })
+    @jobs_by_template = open_jobs_for(@templates)
+    @hindi_template_ids = MockExamTemplate.hindi_ids(@templates.map(&:id))
+    @saved_template_ids = saved_template_ids(@templates.map(&:id))
+    @mock_alerts_on = mock_alerts_on?
     @attempts_left = premium_attempts_remaining
   end
 
-  # One open recruitment per tag (the next to close), for the line on each test card
-  def open_jobs_by_tag(tag_names)
-    categories = JobPost::CATEGORY_TAGS.select { |_category, tag| tag_names.include?(tag) }.keys
-    return {} if categories.empty?
+  # The next open recruitment for each test (the next to close among the jobs sharing any of its tags): the exam's
+  # status chip on its card
+  def open_jobs_for(templates)
+    tag_names = templates.flat_map(&:tag_names).uniq
+    return {} if tag_names.empty?
 
-    JobPost.available.where(category: categories)
+    jobs = JobPost.available.tagged_with_any(tag_names)
       .reorder(Arel.sql("job_posts.deadline_at ASC NULLS LAST"), published_at: :desc)
-      .limit(50)
-      .group_by { |job| JobPost::CATEGORY_TAGS[job.category] }
-      .transform_values(&:first)
+      .limit(100).includes(:updates).to_a
+    templates.to_h { |template| [template.id, jobs.find { |job| job.tag_names.intersect?(template.tag_names) }] }.compact
+  end
+
+  def saved_template_ids(template_ids)
+    return Set.new unless current_user
+
+    current_user.saved_mock_exams.where(mock_exam_template_id: template_ids).pluck(:mock_exam_template_id).to_set
+  end
+
+  def mock_alerts_on?
+    current_user&.notification_setting&.mobile_mock_exam_notifications || false
   end
 
   # The public test page; signed in, with the person's sets, scores and a running attempt
@@ -252,6 +282,11 @@ class MockExamsController < ApplicationController
                      end
     @can_attempt = can_attempt?
     @attempts_left = premium_attempts_remaining
+    @saved = current_user ? current_user.saved_mock_exams.exists?(mock_exam_template: @template) : false
+    @mock_alerts_on = mock_alerts_on?
+    @hindi = MockExamTemplate.hindi_ids([@template.id]).include?(@template.id)
+    # "Last updated": when the newest published set was added
+    @updated_on = @template.pool_questions.where(set_published: true).maximum(:created_at)&.to_date
   end
 
   def template_json(template)
@@ -269,12 +304,21 @@ class MockExamsController < ApplicationController
       has_calculator: template.has_calculator,
       has_scratchpad: template.has_scratchpad,
       published_sets_count: @published_counts ? (@published_counts[template.id] || 0) : template.published_set_count,
-      tag_list: template.tag ? [{ name: template.tag.name, id: template.tag.id, bg_color_hex: template.tag.bg_color_hex }] : []
+      tag_list: template.tag ? [{ name: template.tag.name, id: template.tag.id, bg_color_hex: template.tag.bg_color_hex }] : [],
+      # All its tags, the primary first
+      tag_names: template.tag_names
     }
   end
 
+  # A URL an admin changed on purpose redirects (301) to the current one
   def set_template_by_slug
-    @template = MockExamTemplate.includes(:tag).find_by!(slug: params[:slug], active: true, published: true)
+    @template = MockExamTemplate.includes(:tag).find_by(slug: params[:slug], active: true, published: true)
+    return if @template
+
+    moved = MockExamTemplate.active_published.find_by_previous_slug(params[:slug])
+    raise ActiveRecord::RecordNotFound unless moved && action_name == "show"
+
+    redirect_to mock_exam_path(moved.slug), status: :moved_permanently
   end
 
   def stats_json(stats)

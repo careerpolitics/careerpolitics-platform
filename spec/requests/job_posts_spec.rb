@@ -9,7 +9,6 @@ RSpec.describe "JobPosts", type: :request do
         title: "UP Polytechnic JEECUP Online Form 2026",
         description: "Official notification for JEECUP online form.",
         post_type: "online_form",
-        category: "teaching",
         state: "Uttar Pradesh",
         organization_name: "Polytechnic",
         deadline_at: "2026-04-30",
@@ -39,7 +38,7 @@ RSpec.describe "JobPosts", type: :request do
       sign_in(user)
       allow(Settings::RateLimit).to receive(:job_post_suggestion).and_return(0)
       allow(Rails).to receive(:cache).and_return(ActiveSupport::Cache::MemoryStore.new)
-      params = { job_post: { title: "One", post_type: "online_form", category: "ssc" } }
+      params = { job_post: { title: "One", post_type: "online_form" } }
 
       post job_posts_path, params: params
       expect { post job_posts_path, params: params }.not_to change(JobPost, :count)
@@ -93,13 +92,14 @@ RSpec.describe "JobPosts", type: :request do
       expect(response.body).to include(closed.title)
     end
 
-    it "filters by type, category, state and qualification" do
-      match = create(:job_post, :online_form, category: "banking", state: "Bihar", qualification_levels: %w[graduate],
+    it "filters by type, tag, state and qualification" do
+      %w[banking railway].each { |name| create(:tag, name: name) }
+      match = create(:job_post, :online_form, tag_list: %w[banking], state: "Bihar", qualification_levels: %w[graduate],
                                               title: "Bihar Bank Clerk")
-      create(:job_post, :online_form, category: "railway", state: "Bihar", title: "Railway Group D")
-      create(:job_post, post_type: "admit_card", category: "banking", state: "Bihar", title: "Bank Admit Card")
+      create(:job_post, :online_form, tag_list: %w[railway], state: "Bihar", title: "Railway Group D")
+      create(:job_post, post_type: "admit_card", tag_list: %w[banking], state: "Bihar", title: "Bank Admit Card")
 
-      get job_posts_path(type: "online_form", category: "banking", state: "Bihar", qualification: "graduate")
+      get job_posts_path(type: "online_form", tag: "banking", state: "Bihar", qualification: "graduate")
 
       expect(response.body).to include(match.title)
       expect(response.body).not_to include("Railway Group D")
@@ -107,9 +107,10 @@ RSpec.describe "JobPosts", type: :request do
     end
 
     it "shows the Filter button with the number of filters and a removable chip for each" do
-      create(:job_post, :online_form, category: "banking", state: "Bihar")
+      create(:tag, name: "banking")
+      create(:job_post, :online_form, tag_list: %w[banking], state: "Bihar")
 
-      get job_posts_path(category: "banking", state: "Bihar")
+      get job_posts_path(tag: "banking", state: "Bihar")
 
       expect(response.body).to include("data-jobs-filter-open")
       expect(response.body).to include('<span class="jobs-filter-button__count">2</span>')
@@ -195,12 +196,13 @@ RSpec.describe "JobPosts", type: :request do
 
     before { sign_in(admin) }
 
-    it "creates and publishes a post from the admin form" do
+    it "creates and publishes a post from the admin form, with its tags and its final URL" do
+      %w[banking ibps].each { |name| create(:tag, name: name) }
       expect do
         post admin_job_posts_path, params: {
           commit_status: "published",
           job_post: {
-            title: "IBPS PO 2026 Online Form", post_type: "online_form", category: "banking",
+            title: "IBPS PO 2026 Online Form", post_type: "online_form", tag_list: "#IBPS, banking",
             deadline_at: 20.days.from_now.to_date.to_s,
             key_dates: [{ label: "Apply online starts", date: "2026-12-01" }]
           }
@@ -209,6 +211,9 @@ RSpec.describe "JobPosts", type: :request do
 
       job = JobPost.last
       expect(job).to be_status_published
+      expect(job.tag_names).to eq(%w[ibps banking])
+      expect(job).not_to be_temporary_slug
+      expect(response).to redirect_to(edit_admin_job_post_path(job))
       expect(job.key_dates).to eq([{ "label" => "Apply online starts", "date" => "2026-12-01" }])
     end
 
@@ -222,44 +227,53 @@ RSpec.describe "JobPosts", type: :request do
       expect(JobPost.exists?(first.id)).to be(false)
     end
 
-    it "duplicates a post as a draft" do
-      job = create(:job_post, title: "SSC GD 2026")
+    it "duplicates a post as a draft, with its tags and a temporary URL" do
+      create(:tag, name: "ssc")
+      job = create(:job_post, title: "SSC GD 2026", tag_list: %w[ssc])
 
       expect { post duplicate_admin_job_post_path(job) }.to change(JobPost, :count).by(1)
-      expect(JobPost.last).to have_attributes(title: "SSC GD 2026 (copy)", status: "draft")
+      copy = JobPost.last
+      expect(copy).to have_attributes(title: "SSC GD 2026 (copy)", status: "draft")
+      expect(copy.tag_names).to eq(%w[ssc])
+      expect(copy).to be_temporary_slug
+      expect(response).to redirect_to(edit_admin_job_post_path(copy))
     end
   end
 
   describe "integration with the rest of the site" do
-    it "shows the recruitment timeline, the tag follow, practice tests and the share menu on the job page" do
+    it "shows the latest update, the timeline, the alerts box, practice tests and the share menu on the job page" do
       tag = create(:tag, name: "upsc")
-      job = create(:job_post, category: "upsc", title: "UPSC Civil Services 2026")
-      allow(JobPosts::NotifySaversWorker).to receive(:perform_async)
-      create(:job_post_update, job_post: job, kind: "admit_card", title: "Prelims admit card")
+      job = create(:job_post, tag_list: %w[upsc], title: "UPSC Civil Services 2026")
+      update = create(:job_post_update, job_post: job, kind: "admit_card", title: "Prelims admit card")
       mock_exam = create(:mock_exam_template, tag: tag, active: true, published: true)
 
       get job_post_path(job)
 
       expect(response.body).to include("Prelims admit card")
-      expect(response.body).to include("follow-action-button")
+      expect(response.body).to include("job-latest")
+      expect(response.body).to include("id=\"stage-#{update.id}\"")
+      expect(response.body).to include("Get alerts for #upsc")
       expect(response.body).to include("#upsc")
       expect(response.body).to include("job-share-menu")
       expect(response.body).to include("wa.me")
       expect(response.body).to include(mock_exam.title)
     end
 
-    it "folds the older stages away" do
+    it "shows every stage, with each note as simple Markdown" do
       job = create(:job_post, :online_form, title: "SSC CGL 2026", deadline_at: 5.days.from_now)
-      allow(JobPosts::NotifySaversWorker).to receive(:perform_async)
       create(:job_post_update, job_post: job, kind: "answer_key", title: "Tier 1 answer key", event_date: 30.days.ago.to_date)
-      create(:job_post_update, job_post: job, kind: "result", title: "Tier 1 result", event_date: 20.days.ago.to_date)
+      create(:job_post_update, job_post: job, kind: "result", title: "Tier 1 result", event_date: 20.days.ago.to_date,
+                               notes: "**Cut-off** on the [notice](https://ssc.gov.in/cutoff.pdf) <script>alert(1)</script>")
       create(:job_post_update, job_post: job, kind: "admit_card", title: "Tier 2 admit card",
                                event_date: 10.days.from_now.to_date)
 
       get job_post_path(job)
 
-      expect(response.body).not_to include("job-next")
-      expect(response.body).to match(/Show [0-9] earlier stages?/)
+      expect(response.body).to include("Tier 1 answer key", "Tier 1 result", "Tier 2 admit card")
+      expect(response.body).not_to match(/Show [0-9] earlier stages?/)
+      expect(response.body).to include("<strong>Cut-off</strong>")
+      expect(response.body).to include('href="https://ssc.gov.in/cutoff.pdf"')
+      expect(response.body).not_to include("<script>alert(1)</script>")
     end
 
     it "answers the Reading List with 304 when nothing changed" do
@@ -287,26 +301,54 @@ RSpec.describe "JobPosts", type: :request do
                                             "pdf_urls" => ["https://ssc.gov.in/notice.pdf"] }])
     end
 
-    it "shows saved jobs in the Reading List" do
-      job = create(:job_post, title: "SBI Clerk 2026")
-      create(:saved_job, user: user, job_post: job)
+    it "shows saved jobs under the Reading List's Jobs tab, closing soonest first" do
+      later = create(:job_post, :online_form, title: "SBI Clerk 2026", deadline_at: 20.days.from_now)
+      sooner = create(:job_post, :online_form, title: "SSC GD 2027", deadline_at: 3.days.from_now)
+      [later, sooner].each { |job| create(:saved_job, user: user, job_post: job) }
       sign_in(user)
 
       get "/readinglist"
+      expect(response.body).to include("reading-list-tabs")
 
-      expect(response.body).to include("SBI Clerk 2026")
+      get "/readinglist?tab=jobs"
+      expect(response.body.index("SSC GD 2027")).to be < response.body.index("SBI Clerk 2026")
     end
 
-    it "offers to follow the category's tag on the list" do
+    it "offers one-tap alerts for the tag on a list filtered by it" do
       create(:tag, name: "ssc")
-      create(:job_post, category: "ssc")
+      create(:job_post, tag_list: %w[ssc])
 
-      get job_posts_path(category: "ssc")
+      get job_posts_path(tag: "ssc")
 
-      expect(response.body).to include("Follow #ssc")
+      expect(response.body).to include("Get alerts for #ssc")
     end
 
-    it "lets admins add and remove stages" do
+    it "has a For you tab with the jobs in the tags the person follows" do
+      bpsc = create(:tag, name: "bpsc")
+      create(:tag, name: "ssc")
+      create(:job_post, tag_list: %w[bpsc], title: "BPSC AEDO 2025")
+      create(:job_post, tag_list: %w[ssc], title: "SSC GD 2027")
+      user.follow(bpsc)
+      sign_in(user)
+
+      get job_posts_path(filter: "following")
+
+      expect(response.body).to include("For you")
+      expect(response.body).to include("BPSC AEDO 2025")
+      expect(response.body).not_to include("SSC GD 2027")
+    end
+
+    it "redirects a URL an admin changed to the current one" do
+      job = create(:job_post, slug: "bpsc-aedo-2025-k3f")
+      job.update!(slug: "bpsc-aedo-2025")
+
+      get "/jobs/bpsc-aedo-2025-k3f"
+
+      expect(response).to redirect_to("/jobs/bpsc-aedo-2025")
+      expect(response).to have_http_status(:moved_permanently)
+    end
+
+    it "lets admins add, edit and delete stages" do
       admin = create(:user, :super_admin)
       job = create(:job_post)
       sign_in(admin)

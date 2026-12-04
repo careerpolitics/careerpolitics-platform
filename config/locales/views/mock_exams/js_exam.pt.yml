@@ -1,0 +1,113 @@
+pt:
+  views:
+    mock_exams:
+      js:
+        exam:
+          loading: Carregando seu exame…
+          offline_unsaved: Você está offline e este teste ainda não está salvo neste dispositivo. Tente novamente quando estiver online.
+          try_again: Tentar novamente
+          leave: Sair do teste
+          section_of: Seção %{index} de %{count}
+          waiting:
+            one: "%{count} resposta aguardando"
+            other: "%{count} respostas aguardando"
+          sync:
+            saved: Salvo
+            saving: Salvando…
+            offline: "Offline · %{waiting}"
+            not_saved: "Ainda não salvo · %{waiting}"
+          time_left: Tempo restante
+          section_time_left: Tempo restante nesta seção
+          section: Seção
+          progress: Progresso
+          calculator: Calculadora
+          scratchpad: Rascunho
+          show_hindi: Mostrar em hindi
+          show_english: Mostrar em inglês
+          fullscreen: Tela cheia
+          exit_fullscreen: Sair da tela cheia
+          submit: Enviar
+          next_section: Próxima seção
+          last_section: última seção
+          next_section_hint: a próxima seção abre quando o tempo desta acabar ou quando você avançar
+          dismiss: Dispensar
+          mark_for_review: Marcar para revisão
+          marked_for_review: Marcada para revisão
+          marked: Marcada
+          review: Revisão
+          clear: Limpar
+          prev: Anterior
+          save_next: Salvar e próxima
+          review_all: Revisar tudo
+          close: Fechar
+          all_questions: Todas as questões
+          question_list: Lista de questões
+          notices:
+            session_ended: Sua sessão expirou. Entre novamente (em outra aba); suas respostas ficam guardadas neste dispositivo.
+            offline_submit: Você está offline. Suas respostas ficam guardadas neste dispositivo; envie novamente quando estiver online.
+            time_up_offline: "O tempo acabou. Você está offline: seu teste foi enviado com as respostas salvas até agora."
+            submit_failed: Não foi possível enviar. Verifique sua conexão e tente novamente.
+            next_section_offline: Não foi possível conectar ao servidor. A próxima seção abrirá quando você estiver online.
+          submit_dialog:
+            title: Enviar o exame?
+            answered: Você respondeu %{answered} de %{total} questões.
+            marked:
+              one: 1 está marcada para revisão.
+              other: "%{count} estão marcadas para revisão."
+            unanswered:
+              one: 1 questão ainda está sem resposta.
+              other: "%{count} questões ainda estão sem resposta."
+            final: Você não poderá alterar suas respostas depois de enviar.
+            cancel: Cancelar
+            submitting: Enviando…
+          section_dialog:
+            title: Ir para a próxima seção?
+            body: Você respondeu %{answered} de %{total} em %{section}. Você não poderá voltar a esta seção.
+            stay: Ficar
+          fullscreen_prompt:
+            title: Fazer o teste em tela cheia?
+            body: Pressione Esc a qualquer momento para sair da tela cheia.
+            enter: Entrar em tela cheia
+            skip: Pular
+        timer:
+          left:
+            one: 1 minuto restante
+            other: "%{count} minutos restantes"
+        palette:
+          heading: Todas as questões
+          questions: Questões
+          section: "Seção %{index}: %{name}"
+          question: "Questão %{number}: %{status}"
+          question_closed: "Questão %{number}: %{status}, seção encerrada"
+          legend: Legenda
+          legend_item: "%{status} (%{count})"
+          status:
+            answered: Respondida
+            review: Marcada para revisão
+            not_answered: Não respondida
+            not_visited: Não visitada
+            answered_review: Respondida e marcada
+        question:
+          number: Q. %{number}
+          position: "%{number} de %{total}"
+          hindi_fallback: O hindi ainda não está disponível para esta questão — mostrando em inglês.
+          correct: Resposta correta
+          wrong: Sua resposta, errada
+          explanation: Explicação
+          solution_steps: Passos da solução
+        calculator:
+          title: Calculadora
+          close: Fechar a calculadora
+          memory_clear: Limpar memória
+          memory_recall: Recuperar memória
+          memory_store: Guardar na memória
+          memory_add: Somar à memória
+          clear_all: Limpar tudo
+          sign: Trocar sinal
+          square_root: Raiz quadrada
+          square: Quadrado
+        scratchpad:
+          title: Rascunho
+          clear: Limpar
+          close: Fechar o rascunho
+          placeholder: Use este espaço para cálculos…

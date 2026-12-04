@@ -172,6 +172,7 @@ en:
         general: General notifications
         general_desc_html: Notifications that only appear on the %{page}.
         mobile: Mobile notifications
+        follow_pushes_note: "Pushes about what you follow (new posts, jobs, mock tests) stay off until you turn them on. Together they're limited to %{count} a day."
         moderator: Moderator notifications
         page: notifications page
         save: Save

@@ -1,27 +1,197 @@
 fr:
   views:
+    notifications:
+      job:
+        alert: "Nouvel emploi dans #%{tag}"
+        alert_no_tag: Nouvel emploi
+        update: "Nouvelle mise à jour : %{stage}"
     job_posts:
-      index:
-        organization: Organisation
-        vacancies: Nombre de postes
-        salary: Salaire
-        qualification: Qualification
-        exam_date: Date d'examen
+      types:
+        online_form: Formulaire en ligne
+        admit_card: Carte d'admission
+        new_update: Résultat
+        answer_key: Corrigé
+      qualifications:
+        10th: 10e
+        12th: 12e
+        iti: ITI
+        diploma: Diplôme technique
+        graduate: Licence
+        post_graduate: Master
+        b_ed: B.Ed
+      stages:
+        notification: Avis de recrutement
+        online_form: Formulaire en ligne
+        admit_card: Carte d'admission
+        exam: Examen
+        answer_key: Corrigé
+        result: Résultat
+        interview: Entretien
+        document_verification: Vérification des documents
+        medical: Examen médical
+        final_result: Résultat final
+        other: Mise à jour
+      # Le champ de date du formulaire d'étape (admin), selon le type d'étape
+      stage_date_labels:
         last_date: Date limite
+        exam_date: Date de l'examen
+        exam_date_admit_card: Date de l'examen (pas la date de publication)
+        event_date: Date
+        declared_on: Publié le
+        other: Date
+      status:
+        open: Ouvert
+        closes_today: Clôture aujourd'hui
+        closes_tomorrow: Clôture demain
+        closes_in:
+          one: Clôture dans %{count} jour
+          other: Clôture dans %{count} jours
+        closed: Clôturé
+        exam_on: "Examen le %{date}"
+        result_awaited: Examen passé · résultat attendu
+        date_tba: "%{stage} · date à annoncer"
+        out: Disponible
+        stage_now: "%{stage}"
+        new: Nouveau
+      # « Recevoir les alertes pour #tag » : suivre le tag et activer ce type de push en un seul geste
+      alerts:
+        hint:
+          jobs: "Nouveaux emplois dans #%{tag}, ainsi que les cartes d'admission, dates d'examen et résultats annoncés par l'équipe, en alertes push"
+          mock_tests: "Nouveaux tests blancs dans #%{tag} en alertes push"
+        "on":
+          jobs: "Vous recevez les alertes pour les nouveaux emplois dans #%{tag}"
+          mock_tests: "Vous recevez les alertes pour les nouveaux tests blancs dans #%{tag}"
+        get: "Recevoir les alertes pour #%{tag}"
+        turn_on: Activer les alertes
+      index:
+        meta_title: "Emplois publics, cartes d'admission et résultats %{year} - %{community}"
+        meta_description: "Derniers emplois publics, formulaires en ligne, cartes d'admission et résultats %{year} dans toute l'Inde : UPSC, SSC, banque, chemins de fer, police, enseignement et emplois des États, avec dates limites et conditions d'éligibilité."
+        heading: Emplois
+        lead: Emplois publics, cartes d'admission et résultats, mis à jour chaque jour.
+        search_placeholder: "Rechercher des emplois, par ex. SSC, banque, enseignant"
+        search: Rechercher
+        for_you: Pour vous
+        all: Tous
+        filters: Filtres
+        tag: Examen / tag
+        any_tag: Tous les tags
+        state: État
+        any_state: Tous les États
+        qualification: Qualification
+        any_qualification: Toute qualification
+        closing_soon: Clôture bientôt
+        show_closed: Inclure les offres clôturées
+        apply: Afficher les résultats
+        close: Fermer
+        remove_filter: "Retirer le filtre : %{filter}"
+        clear: Effacer les filtres
+        featured: À la une
+        latest: Les plus récents
+        results:
+          one: "%{count} offre"
+          other: "%{count} offres"
+        empty_title: Aucun emploi ne correspond à ces filtres
+        empty_text: Essayez un autre tag ou un autre État, ou effacez les filtres.
+        empty_for_you: Aucun emploi ouvert dans les tags que vous suivez pour le moment. Suivez le tag d'un examen pour voir ses emplois ici.
+        closing_widget: Clôture bientôt
+        days_short: "%{count} j"
+        suggest: Proposer une offre d'emploi
+        follow: "Suivre #%{tag}"
+        posts: offres
+        last_date: Date limite
+        exam: Examen
+      reading_list:
+        title: Emplois
+      card:
+        save: Enregistrer
+        saved: Enregistré
+        save_hint: Enregistrer dans votre liste de lecture
+        sign_in_to_save: Connectez-vous pour enregistrer des emplois
+        updated_ago: "Mis à jour il y a %{time} : %{stage}"
+        posted_ago: "Publié il y a %{time}"
       show:
-        breadcrumb_home: Accueil
-        breadcrumb_jobs: Emplois
-        posted_by: "Publié par %{name}"
-        deadline: "Date limite : %{date}"
-        organization: Organisation
+        posted: "Publié le %{date}"
+        updated: "Mis à jour le %{date}"
+        vacancies: Postes à pourvoir
+        qualification: Qualification
+        age_limit: Limite d'âge
+        age_range: "%{min}–%{max} ans"
+        application_fee: Frais de candidature
+        salary: Salaire
         location: Lieu
-        employment_type: Type d'emploi
-        vacancies: Postes
-        salary_range: Salaire
-        category: Catégorie
-        eligibility: Éligibilité
+        department: Département
         important_dates: Dates importantes
-        application_link: Lien de candidature
-        source: Source
+        in_days:
+          one: dans %{count} jour
+          other: dans %{count} jours
+        last_date: Date limite de candidature
+        exam_date: Date de l'examen
+        about: À propos de cette offre
+        eligibility: Éligibilité
+        official_links: Liens officiels
+        apply_online: Postuler en ligne
+        download_admit_card: Télécharger la carte d'admission
+        check_result: Voir le résultat
+        view_answer_key: Voir le corrigé
+        notification_pdf: Avis officiel (PDF)
+        notification_mirror: Copie de l'avis (si le site officiel est indisponible)
+        pdf_copy: Copie du PDF
+        official_website: Site officiel
+        full_article: "Article complet : programme, format de l'examen et plus"
+        source: "Source : %{name}"
         related_jobs: Emplois similaires
+        timeline: Chronologie
+        timeline_notice: Avis publié
+        timeline_current: Dernière étape
+        latest_update: "Dernière mise à jour · %{date}"
+        date_tba: Date à annoncer
+        open_until_dated: L'offre reste ouverte jusqu'à ce que la nouvelle date soit fixée.
+        see_timeline: Voir la chronologie
+        closed_banner: Candidatures clôturées
+        closed_on: "La date limite était le %{date}."
+        closed_follow_hint: "Suivez #%{tag} pour être informé du prochain recrutement."
+        closed_save_hint: Enregistrez-la pour la garder dans votre liste de lecture.
+        view: Voir
+        practice: S'entraîner pour cet examen
+        share_copy: Copier le lien
+        share_copied: Copié dans le presse-papiers
+        share_x: Partager sur X
+        share_linkedin: Partager sur LinkedIn
+        share_whatsapp: Partager sur WhatsApp
+        share_facebook: Partager sur Facebook
+        share_via: Partager via…
+        mock_questions: "%{count} questions"
+        share: Partager
+        link_copied: Lien copié
+        not_published_notice: Cette offre n'est pas encore publique (%{status}).
+        days_left:
+          one: "%{count} jour restant"
+          other: "%{count} jours restants"
         edit: Modifier
+      form:
+        new_title: Proposer une offre d'emploi
+        edit_title: Modifier l'offre d'emploi
+        intro: Les offres sont vérifiées par un administrateur avant d'apparaître.
+        submit: Soumettre pour vérification
+        save: Enregistrer les modifications
+        cancel: Annuler
+        submitted: Offre d'emploi soumise. Elle apparaîtra une fois vérifiée par un administrateur.
+        updated: Offre d'emploi mise à jour. Les modifications sont vérifiées avant d'apparaître.
+        errors: Veuillez corriger les points suivants
+        title: Titre
+        post_type: Type
+        organization: Organisation
+        department: Département (facultatif)
+        state: État
+        location: Lieu (facultatif)
+        deadline: Date limite de candidature
+        exam_date: Date de l'examen
+        qualification_levels: Qualification
+        qualification_details: Détails d'éligibilité (facultatif)
+        vacancies: Postes à pourvoir
+        description: Détails
+        apply_url: URL de candidature en ligne
+        notification_url: URL du PDF de l'avis
+        official_website: Site officiel
+        link: Article associé sur ce site (facultatif)
+        choose: Choisir…

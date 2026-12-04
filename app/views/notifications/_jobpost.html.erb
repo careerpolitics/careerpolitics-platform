@@ -1,4 +1,5 @@
-<%# A job in a followed tag (job_alert) or a new stage of a saved job (job_update): JobPosts::BellNotifications %>
+<%# Older bell entries (job_alert, job_update): jobs no longer make bell notifications (tag follows bring opt-in
+    pushes, saving is a bookmark). Kept until those entries have aged out, so they still render. %>
 <% data = notification.json_data %>
 <% job = data["job"] || {} %>
 <div class="crayons-card notification p-4 m:p-6 flex gap-3">

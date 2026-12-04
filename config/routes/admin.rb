@@ -174,7 +174,7 @@ namespace :admin do
         post :bulk
       end
       # Stages of the recruitment (admit card, result…)
-      resources :updates, only: %i[create destroy], controller: "job_post_updates"
+      resources :updates, only: %i[create edit update destroy], controller: "job_post_updates"
     end
     resources :tags, only: %i[index new create update edit] do
       resource :moderator, only: %i[create destroy], module: "tags"

@@ -70,13 +70,8 @@
     <% end %>
 
     <% if @filter_tag %>
-      <%# The same follow as on the tag page: posts, jobs and tests for #tag in one (followButtons.js) %>
-      <div class="jobs-follow crayons-card crayons-card--secondary">
-        <span><%= t("views.mock_exams.index.follow_hint", tag: @filter_tag.name) %></span>
-        <button class="crayons-btn crayons-btn--outlined follow-action-button" data-info="<%= DataInfo.to_json(object: @filter_tag) %>">
-          <%= t("views.mock_exams.index.follow", tag: @filter_tag.name) %>
-        </button>
-      </div>
+      <%# "Get alerts for #tag": follow + mock test pushes in one tap (or, once on, the follow button) %>
+      <%= render "job_posts/tag_alerts", tag: @filter_tag, kind: "mock_tests", alerts_on: @mock_alerts_on %>
     <% elsif @tab == "for_you" %>
       <p class="jobs__lead"><%= t("views.mock_exams.index.for_you_hint") %></p>
     <% end %>
@@ -130,8 +125,10 @@
         <% @templates.each do |template| %>
           <%= render "mock_exams/test_card", template: template, best: @bests[template.id],
                                              running: running_by_template[template.id],
-                                             job: template.tag && @jobs_by_tag[template.tag.name],
-                                             sets_count: @published_counts[template.id].to_i %>
+                                             job: @jobs_by_template[template.id],
+                                             sets_count: @published_counts[template.id].to_i,
+                                             hindi: @hindi_template_ids.include?(template.id),
+                                             saved: @saved_template_ids.include?(template.id) %>
         <% end %>
       </div>
       <div class="jobs-pagination"><%= paginate @templates %></div>

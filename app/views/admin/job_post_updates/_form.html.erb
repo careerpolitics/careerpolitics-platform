@@ -1,0 +1,94 @@
+<%# locals: job_post, update, url, method %>
+<%# Adding or editing a stage. A changed date replaces the old one (say what changed in the note); "Date to be
+    announced" clears it, and an exam-like stage without a date keeps the post open. %>
+<% tba = update.persisted? && update.event_date.nil? %>
+<% announce = update.persisted? ? JobPostUpdate.announced_by_default?(update.kind) : JobPostUpdate.announced_by_default?(update.kind || "admit_card") %>
+<% tags_text = job_post.tag_names.map { |name| "##{name}" }.join(" ") %>
+<%= form_with model: update, scope: :job_post_update, url: url, method: method, local: true, class: "grid gap-3 mt-4",
+              data: { stage_form: true, date_labels: job_post_stage_date_labels.to_json } do |form| %>
+  <div class="grid gap-3 m:grid-cols-3">
+    <div class="crayons-field">
+      <%= form.label :kind, "Stage", class: "crayons-field__label" %>
+      <%= form.select :kind, JobPostUpdate::KINDS.map { |kind| [job_post_stage_label(kind), kind] },
+                      { selected: update.kind || "admit_card" }, class: "crayons-select", data: { stage_kind: true } %>
+    </div>
+    <div class="crayons-field">
+      <%= form.label :title, "Title (optional)", class: "crayons-field__label" %>
+      <%= form.text_field :title, class: "crayons-textfield", placeholder: "e.g. Mains admit card, Written exam (cancelled)" %>
+    </div>
+    <div class="crayons-field">
+      <%= form.label :event_date, job_post_stage_date_label(update.kind || "admit_card"), class: "crayons-field__label", data: { stage_date_label: true } %>
+      <%= form.date_field :event_date, class: "crayons-textfield", disabled: tba, data: { stage_date: true } %>
+    </div>
+  </div>
+  <label class="crayons-field crayons-field--checkbox">
+    <%= check_box_tag "job_post_update[date_to_be_announced]", "1", tba, class: "crayons-checkbox", data: { stage_tba: true } %>
+    <span>Date to be announced <span class="color-secondary fs-s">(an exam, admit card or interview without a date keeps the post open until the date is set)</span></span>
+  </label>
+  <% if update.persisted? && update.event_date %>
+    <p class="crayons-notice crayons-notice--warning fs-s" role="note">
+      If you change the date, <%= l(update.event_date, format: :long) %> is replaced and not kept. Say what changed in the
+      note ("Postponed from <%= l(update.event_date, format: :short) %>"). To keep the old date visible on the page, also add
+      a row to Important dates below ("Exam (postponed): <%= l(update.event_date, format: :short) %>").
+    </p>
+  <% end %>
+  <%= form.url_field :url, class: "crayons-textfield", placeholder: "Official link or PDF (https://…)", aria: { label: "Link" } %>
+  <label class="crayons-field__label" for="job_post_update_pdf_mirror">Copy of the PDF (optional; shown if the official site is down)</label>
+  <%= form.file_field :pdf_mirror, accept: "application/pdf", class: "crayons-textfield" %>
+  <% if update.pdf_mirror.present? %>
+    <p class="fs-s color-base-70">
+      <%= link_to "Current copy", update.pdf_mirror.url, target: "_blank", rel: "noopener", class: "c-link" %> ·
+      <label><%= form.check_box :remove_pdf_mirror %> Remove</label>
+    </p>
+  <% end %>
+  <%= form.text_area :notes, rows: 2, class: "crayons-textfield", placeholder: "Note shown under the stage (optional). Markdown: **bold**, _italics_, [link](https://…), - lists",
+                             aria: { label: "Note" } %>
+  <% unless update.persisted? %>
+    <p class="color-secondary fs-s">
+      Exam cancelled? Edit the exam stage (title "Written exam (cancelled)", a note), then add an <b>Update</b> stage dated on the
+      cancellation day with the notice: it becomes the current stage and keeps the post listed.
+    </p>
+  <% end %>
+  <label class="crayons-field crayons-field--checkbox">
+    <%= form.check_box :announce, { checked: announce, class: "crayons-checkbox", data: { stage_announce: true } } %>
+    <span>
+      Announce to tag followers
+      <span class="color-secondary fs-s">
+        <% if tags_text.present? %>
+          (one push to the followers of <%= tags_text %> who turned job alerts on; the daily limit applies; once per stage and date)
+        <% else %>
+          (the post has no tags yet: nobody to announce to)
+        <% end %>
+      </span>
+    </span>
+  </label>
+  <div class="flex gap-3 items-center">
+    <%= form.submit update.persisted? ? "Save stage" : "Add stage", class: "crayons-btn" %>
+    <% if update.persisted? %>
+      <%= link_to "Cancel", edit_admin_job_post_path(job_post, anchor: "stages"), class: "crayons-btn crayons-btn--secondary" %>
+    <% end %>
+    <span class="color-secondary fs-s">
+      The post is worked out again from its stages: its type, exam date, last date and when it closes. Saving a job is a
+      bookmark, so a stage reaches no one unless you announce it.
+    </span>
+  </div>
+<% end %>
+
+<script>
+  (function () {
+    var form = document.currentScript.previousElementSibling;
+    if (!form || !form.matches('[data-stage-form]')) return;
+    var labels = JSON.parse(form.dataset.dateLabels);
+    var kind = form.querySelector('[data-stage-kind]');
+    var label = form.querySelector('[data-stage-date-label]');
+    var date = form.querySelector('[data-stage-date]');
+    var tba = form.querySelector('[data-stage-tba]');
+    var announce = form.querySelector('[data-stage-announce]');
+    var announced = <%= JobPostUpdate::ANNOUNCED_BY_DEFAULT.to_json.html_safe %>;
+    kind.addEventListener('change', function () {
+      label.textContent = labels[kind.value] || labels.other;
+      announce.checked = announced.indexOf(kind.value) !== -1;
+    });
+    tba.addEventListener('change', function () { date.disabled = tba.checked; });
+  })();
+</script>

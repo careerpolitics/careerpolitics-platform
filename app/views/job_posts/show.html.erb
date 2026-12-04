@@ -18,15 +18,19 @@
   <% end %>
 <% end %>
 
-<% if job.available? && job.online_form? %>
+<%# JobPosting only while applications are open (Google's rules), not once a later stage is current %>
+<% if job.available? && job.online_form? && !job.closed? && job.current_update&.kind.in?([nil, "online_form"]) %>
   <script type="application/ld+json"><%= raw json_escape(job_posting_schema(job).to_json) %></script>
 <% end %>
 
-<% apply_label = case job.post_type
+<%# The official link's label follows the current stage (an exam stage of an online form isn't "Apply online") %>
+<% current_stage = job.current_update %>
+<% apply_label = case current_stage&.kind || job.post_type
                  when "admit_card" then t("views.job_posts.show.download_admit_card")
-                 when "new_update" then t("views.job_posts.show.check_result")
+                 when "new_update", "result", "final_result" then t("views.job_posts.show.check_result")
                  when "answer_key" then t("views.job_posts.show.view_answer_key")
-                 else t("views.job_posts.show.apply_online")
+                 when "online_form" then t("views.job_posts.show.apply_online")
+                 else t("views.job_posts.show.official_website")
                  end %>
 <% saved = @saved_ids.include?(job.id) %>
 
@@ -34,9 +38,6 @@
   <article class="job-page__main crayons-card">
     <% unless job.available? || job.closed? %>
       <p class="job-notice job-notice--warning"><%= t("views.job_posts.show.not_published_notice", status: job.status.humanize) %></p>
-    <% end %>
-    <% if job.closed? %>
-      <p class="job-notice"><%= t("views.job_posts.show.closed_notice") %></p>
     <% end %>
 
     <header class="job-head">
@@ -52,19 +53,16 @@
     <div class="job-card__chips">
       <%= job_post_status_chip(job) %>
       <% if job.new? && !job.closed? %><span class="job-chip job-chip--new"><%= t("views.job_posts.status.new") %></span><% end %>
-      <% if job.tag %>
-        <%= link_to tag_path(job.tag.name), class: "crayons-tag crayons-tag--monochrome" do %><span class="crayons-tag__prefix">#</span><%= job.tag.name %><% end %>
-        <%# The tag follow: new posts and jobs in #tag (followButtons.js) %>
-        <button class="crayons-btn crayons-btn--s crayons-btn--outlined follow-action-button" data-info="<%= DataInfo.to_json(object: job.tag) %>">
-          <%= t("views.job_posts.index.follow", tag: job.tag.name) %>
-        </button>
-      <% elsif job.category.present? %>
-        <%= link_to job_post_category_label(job.category), job_posts_path(category: job.category), class: "job-chip" %>
+      <%# Up to 4 tags, the primary first; each lists its jobs %>
+      <% job.tag_names.each do |name| %>
+        <%= link_to job_posts_path(tag: name), class: "crayons-tag crayons-tag--monochrome" do %><span class="crayons-tag__prefix">#</span><%= name %><% end %>
       <% end %>
     </div>
     <% timeline = job_post_timeline(job) %>
-    <% if job.closed? %>
-      <p class="job-next"><%= t("views.job_posts.show.closed_save_hint") %></p>
+    <%= render "job_posts/latest_update", job_post: job %>
+    <%# The primary tag: follow it and get job alerts in one tap (or, once on, the follow button) %>
+    <% if job.primary_tag %>
+      <%= render "job_posts/tag_alerts", tag: job.primary_tag, kind: "jobs", alerts_on: @job_alerts_on %>
     <% end %>
     <p class="job-sub">
       <% if job.published_at %><%= t("views.job_posts.show.posted", date: l(job.published_at.to_date, format: :long)) %> · <% end %>
@@ -89,23 +87,11 @@
     <% end %>
 
     <% if timeline.any? %>
-      <section class="job-section">
+      <section class="job-section" id="timeline">
         <h2><%= t("views.job_posts.show.timeline") %></h2>
-        <%# The stage before the current one stays; older ones fold away (most recruitments have 5-10 stages) %>
-        <% current_index = timeline.index { |item| item[:current] } || timeline.size %>
-        <% earlier = timeline.first([current_index - 1, 0].max) %>
-        <% if earlier.any? %>
-          <details class="job-timeline-earlier">
-            <summary><%= t("views.job_posts.show.earlier_stages", count: earlier.size) %></summary>
-            <ol class="job-timeline">
-              <% earlier.each do |entry| %>
-                <%= render "job_posts/timeline_item", entry: entry %>
-              <% end %>
-            </ol>
-          </details>
-        <% end %>
+        <%# Every stage, in date order, the current one highlighted (a cancelled exam and a reopened form stay visible) %>
         <ol class="job-timeline">
-          <% (timeline - earlier).each do |entry| %>
+          <% timeline.each do |entry| %>
             <%= render "job_posts/timeline_item", entry: entry %>
           <% end %>
         </ol>
@@ -205,7 +191,11 @@
   <%# Phones: a bar fixed to the bottom (above the Android app's tabs); desktop: a sticky card %>
   <aside class="job-actions" aria-label="<%= apply_label %>">
     <div class="job-actions__when">
-      <% if job.online_form? && job.deadline_at %>
+      <% if current_stage && current_stage.kind != "online_form" %>
+        <%# A later stage is current: its date (or "date to be announced"), not the old last date %>
+        <span class="job-actions__label"><%= current_stage.display_title %></span>
+        <strong class="job-actions__date"><%= current_stage.event_date ? l(current_stage.event_date, format: :long) : t("views.job_posts.show.date_tba") %></strong>
+      <% elsif job.online_form? && job.deadline_at %>
         <span class="job-actions__label"><%= t("views.job_posts.show.last_date") %></span>
         <strong class="job-actions__date"><%= l(job.deadline_at.to_date, format: :long) %></strong>
         <% unless job.closed? %>

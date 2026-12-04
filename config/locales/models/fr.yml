@@ -102,6 +102,9 @@ fr:
       issue_not_found: Issue %{issue_id} non trouvée
     html_variant:
       no_edits: ne peut pas être modifié une fois publié et approuvé
+    job_post:
+      too_many_tags: "peut avoir au plus %{count} tags"
+      unknown_tags: "contient des tags qui n'existent pas : %{tags}"
     identity:
       no_email_msg: Pas d'email trouvé. Veuillez relier votre compte %{provider} pour éviter les erreurs.
     listing:

@@ -35,17 +35,30 @@ RSpec.describe JobPost, type: :model do
       expect(build(:job_post, color: "red; background:url(x)")).not_to be_valid
     end
 
-    it "only accepts known categories, states and qualification levels" do
-      expect(build(:job_post, category: "banking", state: "Bihar", qualification_levels: %w[graduate])).to be_valid
-      expect(build(:job_post, category: "Banking")).not_to be_valid
+    it "only accepts known states and qualification levels" do
+      expect(build(:job_post, state: "Bihar", qualification_levels: %w[graduate])).to be_valid
       expect(build(:job_post, state: "Atlantis")).not_to be_valid
       expect(build(:job_post, qualification_levels: %w[phd])).not_to be_valid
     end
 
-    it "keeps an existing free-text category until it's changed" do
-      job = create(:job_post)
-      job.update_column(:category, "Old Category")
-      expect(job.reload).to be_valid
+    it "takes up to 4 existing tags, the first being the primary" do
+      %w[bpsc bihar teaching psc police].each { |name| create(:tag, name: name) }
+
+      job = create(:job_post, tag_list: %w[bpsc bihar teaching psc])
+
+      expect(job.reload.tag_names).to eq(%w[bpsc bihar teaching psc])
+      expect(job.primary_tag_name).to eq("bpsc")
+      expect(job.primary_tag).to eq(Tag.find_by(name: "bpsc"))
+      expect(build(:job_post, tag_list: %w[bpsc bihar teaching psc police])).not_to be_valid
+    end
+
+    it "refuses tags that don't exist (a typo would reach nobody)" do
+      create(:tag, name: "bpsc")
+      job = build(:job_post, tag_list: %w[bpsc bpsc_exam])
+
+      expect(job).not_to be_valid
+      expect(job.errors[:tag_list].join).to include("bpsc_exam")
+      expect(Tag.exists?(name: "bpsc_exam")).to be(false)
     end
   end
 
@@ -55,8 +68,8 @@ RSpec.describe JobPost, type: :model do
   end
 
   describe "status" do
-    it "no longer uses the old published / approved columns" do
-      expect(described_class.ignored_columns).to include("published", "approved")
+    it "no longer uses the old published / approved / category columns" do
+      expect(described_class.ignored_columns).to include("published", "approved", "category")
     end
   end
 
@@ -91,6 +104,15 @@ RSpec.describe JobPost, type: :model do
 
       expect(described_class.by_post_type("admit_card").count).to eq(1)
     end
+
+    it ".tagged_with_any returns posts with any of the tags" do
+      %w[bpsc ssc upsc].each { |name| create(:tag, name: name) }
+      bpsc = create(:job_post, tag_list: %w[bpsc])
+      ssc = create(:job_post, tag_list: %w[ssc])
+      create(:job_post, tag_list: %w[upsc])
+
+      expect(described_class.tagged_with_any(%w[bpsc ssc])).to contain_exactly(bpsc, ssc)
+    end
   end
 
   describe ".advance_lifecycle!" do
@@ -106,6 +128,15 @@ RSpec.describe JobPost, type: :model do
       expect(ending.reload).to be_status_expired
       expect(long_closed.reload).to be_status_archived
       expect(open_post.reload).to be_status_published
+    end
+
+    it "closes a post even when old data fails a newer validation" do
+      job = create(:job_post, :online_form, deadline_at: 2.days.ago)
+      job.update_columns(status: "published", expires_at: 1.day.ago, color: "not-a-colour")
+
+      described_class.advance_lifecycle!
+
+      expect(job.reload).to be_status_expired
     end
   end
 
@@ -185,35 +216,81 @@ RSpec.describe JobPost, type: :model do
     end
   end
 
-  describe "#slug auto-generation" do
-    it "generates slug from title when not provided" do
-      job = create(:job_post, title: "UPSC Notification 2025", slug: nil)
-      expect(job.slug).to start_with("upsc-notification-2025")
+  describe "URLs (PublishableSlug)" do
+    it "gives a draft a temporary URL and the first publish its final one, kept since" do
+      job = create(:job_post, :pending, title: "BPSC AEDO Recruitment 2025", slug: nil)
+      expect(job.slug).to match(/\Abpsc-aedo-recruitment-2025-temp-slug-\h{8}\z/)
+      expect(job).to be_temporary_slug
+
+      job.update!(status: "published")
+      final = job.slug
+      expect(final).to match(/\Abpsc-aedo-recruitment-2025-[0-9a-p]{1,4}\z/)
+
+      job.update!(title: "BPSC AEDO Recruitment 2025: Admit Card Out", status: "expired")
+      job.update!(status: "published")
+      expect(job.reload.slug).to eq(final)
     end
 
-    it "does not overwrite existing slug" do
-      job = create(:job_post, slug: "custom-slug-123")
-      expect(job.slug).to eq("custom-slug-123")
+    it "assigns the final URL by every publish path, such as the lifecycle worker" do
+      job = create(:job_post, :pending, status: "scheduled", starts_at: 1.minute.ago, slug: nil)
+
+      described_class.advance_lifecycle!
+
+      expect(job.reload).not_to be_temporary_slug
     end
 
-    it "appends counter for duplicate slugs" do
-      create(:job_post, slug: "duplicate-slug")
-      job2 = create(:job_post, title: "Duplicate Slug", slug: nil)
-      expect(job2.slug).to eq("duplicate-slug-1")
+    it "gives a post published straight away its final URL" do
+      expect(create(:job_post, slug: nil, title: "SSC GD 2027")).not_to be_temporary_slug
+    end
+
+    it "keeps the URL of an existing record" do
+      expect(create(:job_post, slug: "custom-slug-123").slug).to eq("custom-slug-123")
+    end
+
+    it "tries another suffix when the final URL is taken" do
+      create(:job_post, slug: "ssc-gd-2027-a")
+      job = create(:job_post, :pending, title: "SSC GD 2027", slug: nil)
+      allow(job).to receive(:rand).and_return(10, 11) # "a" (taken), then "b"
+
+      job.update!(status: "published")
+
+      expect(job.slug).to eq("ssc-gd-2027-b")
+    end
+
+    it "keeps the old URL when an admin changes it on purpose (it redirects)" do
+      job = create(:job_post, slug: "ssc-cgl-2026-k3f")
+
+      job.update!(slug: "ssc-cgl-2026")
+
+      expect(job.previous_slugs).to eq(["ssc-cgl-2026-k3f"])
+      expect(described_class.find_by_previous_slug("ssc-cgl-2026-k3f")).to eq(job)
+    end
+  end
+
+  describe ".find_by_param!" do
+    it "finds by slug, and by id only for all-digit params" do
+      job = create(:job_post, slug: "upsc-cse-2026")
+      digits_first = create(:job_post, slug: "#{job.id}nd-bpsc-cce-2026")
+
+      expect(described_class.find_by_param!("upsc-cse-2026")).to eq(job)
+      expect(described_class.find_by_param!(job.id.to_s)).to eq(job)
+      expect(described_class.find_by_param!(digits_first.slug)).to eq(digits_first)
+      expect { described_class.find_by_param!("#{job.id}-not-a-slug") }.to raise_error(ActiveRecord::RecordNotFound)
     end
   end
 
   describe ".search_job_posts" do
-    it "finds posts by title, description, organisation and category" do
+    it "finds posts by title, description, organisation and tags" do
+      create(:tag, name: "banking")
       by_title = create(:job_post, title: "Railway Board Vacancy")
       by_description = create(:job_post, description: "Apply online for clerk posts")
       by_org = create(:job_post, organization_name: "Reserve Bank of India")
-      by_category = create(:job_post, category: "banking")
+      by_tag = create(:job_post, tag_list: %w[banking])
 
       expect(described_class.search_job_posts("Railway")).to include(by_title)
       expect(described_class.search_job_posts("clerk")).to include(by_description)
       expect(described_class.search_job_posts("Reserve")).to include(by_org)
-      expect(described_class.search_job_posts("banking")).to include(by_category)
+      expect(described_class.search_job_posts("banking")).to include(by_tag)
     end
 
     it "supports prefix matching" do
@@ -238,13 +315,27 @@ RSpec.describe JobPost, type: :model do
   end
 
   describe "#related_jobs" do
-    it "returns open jobs in the same category, excluding itself" do
-      job1 = create(:job_post, category: "ssc")
-      job2 = create(:job_post, category: "ssc")
-      create(:job_post, category: "banking")
-      create(:job_post, :pending, category: "ssc")
+    it "returns open jobs sharing any tag, the most shared tags first, excluding itself" do
+      %w[bpsc bihar psc banking].each { |name| create(:tag, name: name) }
+      job = create(:job_post, tag_list: %w[bpsc bihar psc])
+      one_tag = create(:job_post, tag_list: %w[psc])
+      two_tags = create(:job_post, tag_list: %w[bihar bpsc])
+      create(:job_post, tag_list: %w[banking])
+      create(:job_post, :pending, tag_list: %w[bpsc])
 
-      expect(job1.related_jobs).to contain_exactly(job2)
+      expect(job.related_jobs).to eq([two_tags, one_tag])
+    end
+  end
+
+  describe "#related_mock_exams" do
+    it "returns published mock tests sharing any tag" do
+      bpsc = create(:tag, name: "bpsc")
+      ssc = create(:tag, name: "ssc")
+      job = create(:job_post, tag_list: %w[bpsc])
+      test = create(:mock_exam_template, tag: bpsc)
+      create(:mock_exam_template, tag: ssc)
+
+      expect(job.related_mock_exams).to contain_exactly(test)
     end
   end
 
@@ -265,17 +356,6 @@ RSpec.describe JobPost, type: :model do
     end
   end
 
-  describe ".advance_lifecycle!" do
-    it "closes a post even when old data fails a newer validation" do
-      job = create(:job_post, :online_form, deadline_at: 2.days.ago)
-      job.update_columns(status: "published", expires_at: 1.day.ago, color: "not-a-colour")
-
-      described_class.advance_lifecycle!
-
-      expect(job.reload).to be_status_expired
-    end
-  end
-
   it "stays when the account that created it is deleted" do
     job = create(:job_post)
 
@@ -287,5 +367,83 @@ RSpec.describe JobPost, type: :model do
   it "needs a publish time to be scheduled" do
     expect(build(:job_post, status: "scheduled", starts_at: nil)).not_to be_valid
     expect(build(:job_post, status: "scheduled", starts_at: 1.day.from_now)).to be_valid
+  end
+
+  describe "stages (#recalculate_from_stages!)" do
+    it "reopens a closed post and moves its last date when applications reopen" do
+      job = create(:job_post, :online_form, status: "expired", deadline_at: 5.days.ago)
+
+      create(:job_post_update, job_post: job, kind: "online_form", event_date: 12.days.from_now.to_date)
+
+      job.reload
+      expect(job).to be_status_published
+      expect(job.deadline_at.to_date).to eq(12.days.from_now.to_date)
+      expect(job.display_status).to eq(:open)
+      expect(job.expires_at).to eq(13.days.from_now.to_date.beginning_of_day)
+      # The first application window is kept as a stage, so the timeline shows both
+      expect(job.updates.where(kind: "online_form").pluck(:event_date))
+        .to contain_exactly(5.days.ago.to_date, 12.days.from_now.to_date)
+    end
+
+    it "keeps the post open while an exam's date is to be announced (BPSC 72nd CCE)" do
+      job = create(:job_post, :online_form, deadline_at: 30.days.ago)
+      exam = create(:job_post_update, job_post: job, kind: "exam", title: "Prelims exam",
+                                      event_date: 10.days.from_now.to_date)
+      expect(job.reload.display_status).to eq(:exam)
+
+      exam.update!(event_date: nil, notes: "Postponed again; new date awaited")
+      job.reload
+      expect(job.expires_at).to be_nil
+      expect(job.display_status).to eq(:tba)
+      expect(job).not_to be_closed # its form closed long ago, but the recruitment has moved on to the exam
+      described_class.advance_lifecycle!
+      expect(job.reload).to be_status_published
+
+      exam.update!(event_date: 40.days.from_now.to_date)
+      expect(job.reload.exam_date).to eq(40.days.from_now.to_date)
+      expect(job.display_status).to eq(:exam)
+    end
+
+    it "shows an exam that was held as awaiting its result, and keeps the post listed" do
+      job = create(:job_post)
+      create(:job_post_update, job_post: job, kind: "exam", event_date: 3.days.ago.to_date)
+
+      job.reload
+      expect(job.display_status).to eq(:awaiting)
+      expect(job.expires_at).to be > Time.current
+    end
+
+    it "doesn't change the current stage on a text-only edit" do
+      job = create(:job_post)
+      admit_card = create(:job_post_update, job_post: job, kind: "admit_card")
+      Timecop.travel(1.minute.from_now) { create(:job_post_update, job_post: job, kind: "exam", event_date: 20.days.from_now.to_date) }
+
+      Timecop.travel(2.minutes.from_now) { admit_card.update!(notes: "Download with your registration number") }
+
+      expect(job.reload.current_update.kind).to eq("exam")
+    end
+
+    it "works the post out again when a stage is deleted" do
+      job = create(:job_post, post_type: "new_update")
+      create(:job_post_update, job_post: job, kind: "admit_card", event_date: 5.days.from_now.to_date)
+      result = Timecop.travel(1.minute.from_now) { create(:job_post_update, job_post: job, kind: "result", event_date: Time.zone.today) }
+      expect(job.reload.post_type).to eq("new_update")
+
+      result.destroy!
+
+      expect(job.reload.post_type).to eq("admit_card")
+      expect(job.current_update.kind).to eq("admit_card")
+    end
+  end
+
+  describe "#recently_updated_at" do
+    it "is when the current stage changed, if that was in the last week" do
+      job = create(:job_post)
+      expect(job.recently_updated_at).to be_nil
+
+      create(:job_post_update, job_post: job)
+
+      expect(job.reload.recently_updated_at).to be_within(1.minute).of(Time.current)
+    end
   end
 end

@@ -2,6 +2,11 @@
 fr:
   views:
     stories:
+      tag_hub:
+        jobs: "Offres ouvertes pour #%{tag}"
+        tests: "Tests blancs pour #%{tag}"
+        all_jobs: "Voir toutes les offres →"
+        all_tests: "Voir tous les tests blancs →"
       meta:
         description_tagged: "%{tag} content on %{name}"
         page: " Page %{page}"

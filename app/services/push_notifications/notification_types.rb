@@ -168,7 +168,8 @@ module PushNotifications
         actions:   %i[]
       },
 
-      # A new stage (admit card, result…) of a job the user saved (JobPosts::NotifySaversWorker)
+      # A stage the team announced to the followers of a job's tags: admit card, date change, cancellation,
+      # reopened form, result (JobPosts::AnnounceStageWorker)
       job_update: {
         category:  CATEGORY_JOBS,
         priority:  PRIORITY_HIGH,
@@ -179,29 +180,7 @@ module PushNotifications
         actions:   %i[]
       },
 
-      # New jobs of the day in followed tags (JobPosts::DailyDigestWorker)
-      job_digest: {
-        category:  CATEGORY_JOBS,
-        priority:  PRIORITY_DEFAULT,
-        channel:   CHANNEL_JOBS,
-        icon:      "briefcase",
-        color:     COLOR_JOBS,
-        groupable: false,
-        actions:   %i[]
-      },
-
-      # A saved job's last date is close (JobPosts::DeadlineRemindersWorker)
-      job_deadline: {
-        category:  CATEGORY_JOBS,
-        priority:  PRIORITY_HIGH,
-        channel:   CHANNEL_JOBS,
-        icon:      "briefcase",
-        color:     COLOR_JOBS,
-        groupable: true,
-        actions:   %i[]
-      },
-
-      # A new set of a mock test in a followed tag (MockExams::NotifyNewSetWorker)
+      # A new mock test, or a new set of one, in a followed tag (MockExams::NotifyNewSetWorker)
       mock_exam_new_set: {
         category:  CATEGORY_MOCK_TESTS,
         priority:  PRIORITY_DEFAULT,
