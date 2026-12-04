@@ -1,0 +1,33 @@
+<%# locals: form, job_post %>
+<%# Up to 4 existing tags, the primary first (the one followed from the job page). Suggested pattern: exam body +
+    state + field + exam family, e.g. bpsc, bihar, teaching, psc. Followers of any of them get the job (opt-in push). %>
+<% suggestions = Tag.supported.where.not(name: job_post.tag_names).order(hotness_score: :desc).limit(30).pluck(:name) %>
+<div class="crayons-field" data-tags-field>
+  <%= form.label :tag_list, "Tags", class: "crayons-field__label" %>
+  <%= form.text_field :tag_list, value: (job_post.tag_list_changed? ? job_post.tag_list : job_post.tag_names).join(", "),
+                                 class: "crayons-textfield", placeholder: "bpsc, bihar, teaching, psc", data: { tags_input: true } %>
+  <p class="crayons-field__description">
+    Up to <%= JobPost::MAX_TAG_LIST_SIZE %> existing tags, comma-separated; the first is the primary. Try exam body, state,
+    field, exam family (bpsc, bihar, teaching, psc). Followers of any of them who turned job alerts on get a push.
+  </p>
+  <% if suggestions.any? %>
+    <div class="flex flex-wrap gap-1 mt-1">
+      <% suggestions.each do |name| %>
+        <button type="button" class="crayons-btn crayons-btn--ghost crayons-btn--s" data-add-tag="<%= name %>">#<%= name %></button>
+      <% end %>
+    </div>
+  <% end %>
+</div>
+<script>
+  (function () {
+    var field = document.currentScript.previousElementSibling;
+    var input = field.querySelector('[data-tags-input]');
+    field.addEventListener('click', function (event) {
+      var name = event.target.dataset && event.target.dataset.addTag;
+      if (!name) return;
+      var names = input.value.split(',').map(function (value) { return value.trim(); }).filter(Boolean);
+      if (names.indexOf(name) === -1 && names.length < <%= JobPost::MAX_TAG_LIST_SIZE %>) names.push(name);
+      input.value = names.join(', ');
+    });
+  })();
+</script>

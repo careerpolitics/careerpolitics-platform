@@ -5,6 +5,10 @@ module Users
   class NotificationSetting < ApplicationRecord
     self.table_name_prefix = "users_"
 
+    # The daily job digest and the deadline reminders are gone (jobs and mock tests from followed tags are opt-in
+    # pushes, like posts); the columns are dropped in the next release
+    self.ignored_columns += %w[mobile_job_alert_mode mobile_job_deadline_reminders]
+
     # Every email consent MLH Core mirrors (onto a Customer.io subscription
     # topic or a Core newsletter key), mapped to the base name of the events
     # Core matches on the wire.
@@ -48,7 +52,6 @@ module Users
       mobile_comment_notifications
       mobile_follower_notifications
       mobile_followed_post_notifications
-      mobile_job_deadline_reminders
       mobile_job_notifications
       mobile_mention_notifications
       mobile_milestone_notifications
@@ -61,9 +64,6 @@ module Users
     ].freeze
 
     belongs_to :user, inverse_of: :notification_setting
-
-    # New jobs in followed tags (with mobile_job_notifications on): right away, once a day, or not at all
-    enum :mobile_job_alert_mode, { instant: 0, daily_digest: 1, off: 2 }, prefix: :job_alerts
 
     validates(*BOOLEAN_ATTRIBUTES, inclusion: { in: [true, false] })
 

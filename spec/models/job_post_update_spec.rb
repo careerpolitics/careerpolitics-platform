@@ -34,12 +34,48 @@ RSpec.describe JobPostUpdate, type: :model do
       expect(job_post.reload).to be_status_published
     end
 
-    it "notifies the people who saved the post" do
-      allow(JobPosts::NotifySaversWorker).to receive(:perform_async)
+    it "notifies no one by default: saving a job is a bookmark" do
+      allow(JobPosts::AnnounceStageWorker).to receive(:perform_async)
+      create(:saved_job, job_post: job_post)
 
-      update = create(:job_post_update, job_post: create(:job_post))
+      create(:job_post_update, job_post: job_post)
 
-      expect(JobPosts::NotifySaversWorker).to have_received(:perform_async).with(update.id)
+      expect(JobPosts::AnnounceStageWorker).not_to have_received(:perform_async)
+    end
+
+    it "is announced to the tag's followers when the team ticks Announce" do
+      allow(JobPosts::AnnounceStageWorker).to receive(:perform_async)
+
+      update = create(:job_post_update, job_post: job_post, announce: true)
+
+      expect(JobPosts::AnnounceStageWorker).to have_received(:perform_async).with(update.id, nil)
+    end
+  end
+
+  describe "editing a stage" do
+    it "passes the old date along when a postponement is announced" do
+      update = create(:job_post_update, job_post: job_post, kind: "exam", event_date: Date.new(2026, 9, 10))
+      allow(JobPosts::AnnounceStageWorker).to receive(:perform_async)
+
+      update.update!(event_date: Date.new(2026, 9, 28), notes: "Postponed from 10 Sep", announce: true)
+
+      expect(JobPosts::AnnounceStageWorker).to have_received(:perform_async).with(update.id, "2026-09-10")
+    end
+
+    it "may have no date (to be announced); an exam-like stage then keeps the post open" do
+      update = create(:job_post_update, job_post: job_post, kind: "exam", event_date: nil)
+
+      expect(update).to be_open_ended
+      expect(build(:job_post_update, kind: "result", event_date: nil)).not_to be_open_ended
+    end
+  end
+
+  describe "#current_until" do
+    it "ends an online form the day after its last date, anything else after ANNOUNCEMENT_DAYS" do
+      date = Date.new(2026, 12, 10)
+
+      expect(build(:job_post_update, kind: "online_form", event_date: date).current_until).to eq(date + 1.day)
+      expect(build(:job_post_update, kind: "exam", event_date: date).current_until).to eq(date + JobPostUpdate::ANNOUNCEMENT_DAYS)
     end
   end
 
@@ -51,12 +87,17 @@ RSpec.describe JobPostUpdate, type: :model do
   end
 
   it "keeps a job open when an exam stage is added after its last date" do
-    allow(JobPosts::NotifySaversWorker).to receive(:perform_async)
     job = create(:job_post, :online_form, deadline_at: 10.days.ago, status: "expired")
 
     create(:job_post_update, job_post: job, kind: "exam", event_date: 20.days.from_now.to_date)
 
     expect(job.reload).to be_status_published
     expect(job.expires_at).to be > 20.days.from_now
+  end
+
+  it "says which stages are announced by default" do
+    expect(described_class.announced_by_default?("admit_card")).to be(true)
+    expect(described_class.announced_by_default?("other")).to be(true)
+    expect(described_class.announced_by_default?("answer_key")).to be(false)
   end
 end

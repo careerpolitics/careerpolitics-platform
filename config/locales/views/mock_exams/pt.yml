@@ -1,0 +1,131 @@
+pt:
+  views:
+    mock_exams:
+      minutes:
+        one: "%{count} min"
+        other: "%{count} min"
+      questions:
+        one: "%{count} questão"
+        other: "%{count} questões"
+      free_left:
+        zero: Nenhum teste grátis restante hoje
+        one: 1 teste grátis restante hoje
+        other: "%{count} testes grátis restantes hoje"
+      unlimited_cta: Ilimitado com CP++
+      languages:
+        english: Inglês
+        english_hindi: Inglês, hindi
+      # O marcador nos testes (Lista de leitura → Simulados); apenas um marcador
+      save:
+        save: Salvar
+        saved: Salvo
+        hint: Salvar na sua Lista de leitura
+        sign_in: Entre para salvar testes
+      difficulty:
+        easy: Fácil
+        medium: Médio
+        hard: Difícil
+        mixed: Misto
+      index:
+        meta_title: "Simulados grátis para exames SSC, UPSC, bancários e ferroviários - %{community}"
+        meta_description: Simulados completos com pontuação negativa, soluções, em hindi e inglês, com percentil e classificação.
+        heading: Simulados
+        tabs:
+          for_you: Para você
+          all: Todos
+          attempted: Feitos
+          in_progress: Em andamento
+        filters: Filtrar
+        exam: Exame
+        any_exam: Todos os exames
+        difficulty: Dificuldade
+        any_difficulty: Qualquer dificuldade
+        fresh: Ainda não feitos
+        apply: Mostrar resultados
+        clear: Limpar
+        close: Fechar
+        remove_filter: "Remover filtro: %{filter}"
+        follow: "Seguir #%{tag}"
+        follow_hint: "Siga #%{tag} para novos testes, publicações e vagas."
+        for_you_hint: Testes das tags que você segue.
+        count:
+          one: "%{count} teste"
+          other: "%{count} testes"
+        empty: Ainda não há testes aqui.
+        empty_for_you: Ainda não há testes das tags que você segue.
+        see_all: Ver todos os testes
+        resume: "Continuar %{title}"
+        resume_hint: "%{answered} de %{total} respondidas · o cronômetro está correndo"
+        left: "Tempo restante: %{time}"
+        sets:
+          one: "%{count} conjunto"
+          other: "%{count} conjuntos"
+        taken:
+          one: "%{count} realização"
+          other: "%{count} realizações"
+        best: "Melhor %{score}/%{max}"
+        in_progress: Em andamento
+        progress_title: Seu progresso
+        progress_text: Pontuações, precisão por seção e sua sequência de dias.
+        progress_link: Abrir seu painel
+        sign_in_title: Acompanhe seu progresso
+        sign_in_text: Entre para fazer testes, continuar em qualquer dispositivo e ver sua classificação.
+        sign_in: Entrar
+      show:
+        meta_description: "%{title}: %{questions}, %{duration}, pontuação %{marking}. Simulado grátis com soluções, percentil e classificação."
+        full_test: Teste completo
+        attempts:
+          one: "%{count} tentativa"
+          other: "%{count} tentativas"
+        questions: Questões
+        duration: Duração
+        timed_sections: Seções cronometradas
+        marking: Pontuação
+        marking_value: "%{marking} por questão"
+        difficulty: Dificuldade
+        languages: Idiomas
+        updated: "atualizado em %{date}"
+        tools: Ferramentas
+        calculator: Calculadora
+        scratchpad: Rascunho
+        sections: Seções e conteúdo programático
+        section: Seção
+        topics: Tópicos
+        section_time: Tempo
+        sets: Conjuntos
+        set_best: "Seu melhor %{score}/%{max} · percentil %{percentile}"
+        set_running: "Em andamento"
+        set_new: Não feito
+        start_set: Começar
+        retake: Refazer
+        retake_hint: Refazer não conta para o ranking.
+        others: Como os outros foram
+        average: Média
+        top_score: Maior pontuação
+        median: Mediana
+        finish_rate: Terminam o teste
+        leaderboard: Ranking
+        leaderboard_hint: Apenas primeiras tentativas.
+        you: Você
+        recruitments: Recrutamentos para este exame
+        faq: Perguntas
+        start: Começar teste
+        resume: "Continuar · tempo restante: %{time}"
+        resume_notice: "Você tem este teste em andamento: %{answered} de %{total} respondidas."
+        sign_in_to_start: Entre para começar
+        no_sets: O primeiro conjunto está sendo preparado. Ative os alertas da tag para saber quando estiver pronto.
+        limit_reached: Você já usou os 2 testes grátis de hoje.
+        limit_reached_cta: Tenha testes ilimitados com CP++
+        share: Compartilhar
+        share_copied: Link copiado
+      faq:
+        negative_q: Há pontuação negativa?
+        negative_yes: "Sim: %{marking} para cada resposta certa / errada, como no exame real. Uma questão pulada vale 0."
+        negative_no: Não. Uma resposta errada vale 0, igual a uma questão pulada.
+        pause_q: Posso pausar o teste?
+        pause_a: O cronômetro continua correndo, mas cada resposta é salva à medida que você avança (mesmo offline), e você pode continuar em qualquer dispositivo até o tempo acabar.
+        timing_q: Como o tempo do teste é controlado?
+        timing_one: "Um único cronômetro para o teste inteiro: %{duration}. Ele é enviado automaticamente quando o tempo acaba."
+        timing_sections: Cada seção tem seu próprio tempo, como no exame real. Quando o tempo de uma seção acaba, a próxima começa e você não pode voltar.
+        hindi_q: Está disponível em hindi?
+        hindi_a: Sim, você pode alternar cada questão entre inglês e hindi.

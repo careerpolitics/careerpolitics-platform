@@ -17,17 +17,54 @@
   <meta name="twitter:description" content="<%= t("views.reading_list.meta.description") %>">
 <% end %>
 
-<% if @saved_jobs.any? %>
-  <section class="reading-list-jobs" aria-labelledby="reading-list-jobs-title">
-    <h2 class="reading-list-jobs__title" id="reading-list-jobs-title"><%= t("views.job_posts.reading_list.title") %> (<%= @saved_jobs.size %>)</h2>
-    <div class="jobs-list">
-      <% @saved_jobs.each do |job_post| %>
-        <%= render "job_posts/job_card", job_post: job_post, saved: true %>
+<%# Bookmarks: posts, jobs and mock tests in their own tabs (only shown once something else than posts is saved) %>
+<% if @saved_jobs_count.positive? || @saved_mock_exams_count.positive? || @tab != "posts" %>
+  <nav class="reading-list-tabs" aria-label="<%= t("views.reading_list.meta.title") %>">
+    <ul class="crayons-navigation crayons-navigation--horizontal">
+      <% [["posts", nil], ["jobs", @saved_jobs_count], ["mock_tests", @saved_mock_exams_count]].each do |tab, count| %>
+        <li>
+          <%= link_to reading_list_tab_path(tab), class: "crayons-navigation__item#{" crayons-navigation__item--current" if @tab == tab}",
+                                                  aria: { current: (@tab == tab ? "page" : nil) } do %>
+            <%= t("views.reading_list.tabs.#{tab}") %><% if count %> <span class="jobs-tab__count"><%= count %></span><% end %>
+          <% end %>
+        </li>
       <% end %>
-    </div>
-  </section>
+    </ul>
+  </nav>
 <% end %>
 
-<div id="reading-list" data-view="<%= @view %>"></div>
+<% case @tab %>
+<% when "jobs" %>
+  <section class="reading-list-jobs" aria-labelledby="reading-list-jobs-title">
+    <h2 class="reading-list-jobs__title" id="reading-list-jobs-title"><%= t("views.job_posts.reading_list.title") %> (<%= @saved_jobs.size %>)</h2>
+    <% if @saved_jobs.any? %>
+      <p class="reading-list-jobs__hint"><%= t("views.reading_list.jobs_hint") %></p>
+      <div class="jobs-list">
+        <% @saved_jobs.each do |job_post| %>
+          <%= render "job_posts/job_card", job_post: job_post, saved: true %>
+        <% end %>
+      </div>
+    <% else %>
+      <p class="reading-list-jobs__hint"><%= t("views.reading_list.jobs_empty") %> <%= link_to t("views.reading_list.browse_jobs"), job_posts_path %></p>
+    <% end %>
+  </section>
+<% when "mock_tests" %>
+  <section class="reading-list-jobs" aria-labelledby="reading-list-tests-title">
+    <h2 class="reading-list-jobs__title" id="reading-list-tests-title"><%= t("views.reading_list.tabs.mock_tests") %> (<%= @saved_mock_exams.size %>)</h2>
+    <% if @saved_mock_exams.any? %>
+      <div class="jobs-list">
+        <% @saved_mock_exams.each do |template| %>
+          <%= render "mock_exams/test_card", template: template, best: nil, running: nil, job: nil,
+                                             sets_count: @published_counts[template.id].to_i,
+                                             hindi: @hindi_template_ids.include?(template.id), saved: true %>
+        <% end %>
+      </div>
+    <% else %>
+      <p class="reading-list-jobs__hint"><%= t("views.reading_list.tests_empty") %> <%= link_to t("views.reading_list.browse_tests"), mock_exams_path %></p>
+    <% end %>
+  </section>
+<% else %>
+  <div id="reading-list" data-view="<%= @view %>"></div>
 
-<%= javascript_include_tag "readingList", defer: true %>
+  <%= javascript_include_tag "readingList", defer: true %>
+<% end %>

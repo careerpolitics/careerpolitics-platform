@@ -1,0 +1,25 @@
+<%# locals: tag (Tag), kind ("jobs" or "mock_tests"), alerts_on (that kind of push is on for the person) %>
+<%# "Get alerts for #tag": follows the tag and turns that kind of push on in one tap (TagAlertsController). Once both
+    are on, the usual follow button (to unfollow). Signed out, the same box for everyone (login first). %>
+<% following = user_signed_in? && current_user.following?(tag) %>
+<% if (permission_request = flash[:native_alert_permission]) %>
+  <%# Alerts were just turned on: in the Android app, ask for the notification permission (the app explains what it's
+      for first). Browsers have no AndroidBridge, so nothing happens there. %>
+  <script>
+    if (window.AndroidBridge && window.AndroidBridge.notificationPermissionMessage) {
+      window.AndroidBridge.notificationPermissionMessage(<%= raw json_escape(permission_request.to_json) %>);
+    }
+  </script>
+<% end %>
+<div class="jobs-follow crayons-card crayons-card--secondary">
+  <% if following && alerts_on %>
+    <span><%= t("views.job_posts.alerts.on.#{kind}", tag: tag.name) %></span>
+    <button class="crayons-btn crayons-btn--outlined follow-action-button" data-info="<%= DataInfo.to_json(object: tag) %>">
+      <%= t("views.job_posts.index.follow", tag: tag.name) %>
+    </button>
+  <% else %>
+    <span><%= t("views.job_posts.alerts.hint.#{kind}", tag: tag.name) %></span>
+    <%= button_to t(following ? "views.job_posts.alerts.turn_on" : "views.job_posts.alerts.get", tag: tag.name),
+                  tag_alerts_path(tag: tag.name, kind: kind), class: "crayons-btn", form_class: "jobs-follow__form" %>
+  <% end %>
+</div>

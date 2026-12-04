@@ -66,6 +66,10 @@ fr:
           des notifications non lues sur %{community}
         mobile_mention_notifications: Envoyez-moi une notification push lorsque quelqu'un
           me mentionne
+        mobile_job_notifications: Nouveaux emplois dans les tags que je suis, et les étapes annoncées par l'équipe (cartes d'admission, dates d'examen, résultats)
+        mobile_mock_exam_notifications: Nouveaux tests blancs dans les tags que je suis
+        mobile_followed_post_notifications: Nouvelles publications des personnes et des tags que je suis
+        mobile_weekly_digest: Un push hebdomadaire avec les meilleures publications, les nouveaux emplois et les nouveaux tests blancs de mes tags
         mobile_comment_notifications: Envoyez-moi une notification push lorsque quelqu'un
           me répond dans un fil de commentaires
         welcome_notifications: Envoyez-moi de temps en temps des conseils pour améliorer

@@ -21,7 +21,7 @@
     <% @templates.each do |template| %>
       <tr>
         <td><%= template.title %></td>
-        <td><%= template.tag ? "##{template.tag.name}" : "—" %></td>
+        <td><%= template.tag_names.any? ? template.tag_names.map { |name| "##{name}" }.join(" ") : "—" %></td>
         <td><%= template.total_questions %></td>
         <td><%= template.duration_minutes %> min</td>
         <td>

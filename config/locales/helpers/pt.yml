@@ -65,6 +65,10 @@ pt:
           não lidas no %{community}
         mobile_mention_notifications: Envie-me uma notificação push quando alguém
           me mencionar
+        mobile_job_notifications: Novas vagas nas tags que sigo, e as etapas que a equipe anuncia (cartões de admissão, datas de prova, resultados)
+        mobile_mock_exam_notifications: Novos simulados nas tags que sigo
+        mobile_followed_post_notifications: Novas postagens de pessoas e tags que sigo
+        mobile_weekly_digest: Um push semanal com as principais postagens, novas vagas e novos simulados nas minhas tags
         mobile_comment_notifications: Envie-me uma notificação push quando alguém
           responder a mim em um thread de comentário
         welcome_notifications: Envie-me dicas ocasionais sobre como melhorar minha

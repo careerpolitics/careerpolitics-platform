@@ -12,16 +12,14 @@ en:
         job:
           alert_title: "New job in #%{tag}"
           update_title: "New update: %{stage}"
+          date_changed_title: "%{stage}: date changed"
+          date_tba_title: "%{stage}: new date to be announced"
+          date_change: "%{from} → %{to}"
+          was_date: "was %{date}"
           last_date: "Last date %{date}"
-          digest_title:
-            one: "%{count} new job in %{tags}"
-            other: "%{count} new jobs in %{tags}"
-          deadline_title:
-            one: "Last date tomorrow: %{title}"
-            other: "%{count} days left to apply: %{title}"
-          deadline_body: "Last date %{date}. Apply on the official site before it closes."
         mock_exam:
-          new_set_title: "New mock test in #%{tag}"
+          new_set_title: "New set in #%{tag}"
+          new_test_title: "New mock test in #%{tag}"
           new_set_body: "%{title} · %{questions} questions, %{minutes} min"
           finish_title: "Finish your test: %{minutes} minutes left"
           finish_body: "%{title} · %{answered} of %{total} answered"
@@ -29,6 +27,16 @@ en:
           from_user_title: "New post from %{name}"
         weekly_digest:
           title: "Your week: top posts in %{tags}"
+          title_no_posts: "Your week in %{tags}"
+          jobs:
+            one: "%{count} new job"
+            other: "%{count} new jobs"
+          jobs_closing:
+            one: "%{count} new job (%{closing} closes this week)"
+            other: "%{count} new jobs (%{closing} close this week)"
+          mock_tests:
+            one: "%{count} new mock test"
+            other: "%{count} new mock tests"
 
         comment:
           reply_title: "@%{username} replied to your comment"

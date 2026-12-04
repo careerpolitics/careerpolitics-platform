@@ -26,11 +26,12 @@ RSpec.describe Search::JobPost, type: :service do
 
     context "when describing the result format" do
       let!(:job) do
+        create(:tag, name: "ssc")
         create(:job_post,
                title: "SSC Clerk Recruitment",
                description: "Apply for clerk posts",
                organization_name: "Staff Selection Commission",
-               category: "ssc",
+               tag_list: %w[ssc],
                post_type: "online_form",
                location: "Delhi",
                salary_range: "25000-35000")
@@ -40,7 +41,7 @@ RSpec.describe Search::JobPost, type: :service do
         result = described_class.search_documents(term: "SSC")
         expected_keys = %i[
           status_text
-          class_name id title path description organization_name category
+          class_name id title path description organization_name tag_names
           post_type location salary_range published_at
           readable_publish_date published_timestamp
         ]
@@ -57,10 +58,10 @@ RSpec.describe Search::JobPost, type: :service do
         expect(result.first[:path]).to eq("/jobs/#{job.slug}")
       end
 
-      it "returns organization_name and category" do
+      it "returns organization_name and tag_names" do
         result = described_class.search_documents(term: "SSC")
         expect(result.first[:organization_name]).to eq("Staff Selection Commission")
-        expect(result.first[:category]).to eq("ssc")
+        expect(result.first[:tag_names]).to eq(%w[ssc])
       end
     end
 
@@ -84,8 +85,9 @@ RSpec.describe Search::JobPost, type: :service do
         expect(described_class.search_documents(term: "Reserve")).to be_present
       end
 
-      it "matches against category" do
-        create(:job_post, title: "Analyst Role", category: "banking")
+      it "matches against tags" do
+        create(:tag, name: "banking")
+        create(:job_post, title: "Analyst Role", tag_list: %w[banking])
 
         expect(described_class.search_documents(term: "Banking")).to be_present
       end

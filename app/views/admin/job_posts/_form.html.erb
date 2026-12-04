@@ -17,15 +17,10 @@
         <%= form.label :title, "Title", class: "crayons-field__label" %>
         <%= form.text_field :title, required: true, class: "crayons-textfield", placeholder: "SSC CGL 2026 Online Form" %>
       </div>
-      <div class="grid gap-4 m:grid-cols-3">
+      <div class="grid gap-4 m:grid-cols-2">
         <div class="crayons-field">
           <%= form.label :post_type, "Type", class: "crayons-field__label" %>
           <%= form.select :post_type, JobPost::POST_TYPES.values.map { |type| [job_post_type_label(type), type] }, {}, class: "crayons-select" %>
-        </div>
-        <div class="crayons-field">
-          <%= form.label :category, "Category", class: "crayons-field__label" %>
-          <%= form.select :category, JobPost::CATEGORIES.map { |category| [job_post_category_label(category), category] },
-                          { include_blank: "—" }, class: "crayons-select" %>
         </div>
         <div class="crayons-field">
           <%= form.label :state, "State", class: "crayons-field__label" %>
@@ -46,6 +41,8 @@
         <%= form.label :location, "Location (optional)", class: "crayons-field__label" %>
         <%= form.text_field :location, class: "crayons-textfield", placeholder: "All India / Patna / Remote" %>
       </div>
+      <%= render "tags_field", form: form, job_post: job_post %>
+      <%= render "url_field", form: form, job_post: job_post %>
     </section>
 
     <section class="crayons-card p-6 grid gap-4">
@@ -226,7 +223,7 @@
         <% end %>
         <li class="<%= 'color-accent-warning' if job_post.notification_url.blank? %>"><%= job_post.notification_url.present? ? "Notification PDF linked" : "No notification PDF link" %></li>
         <li class="<%= 'color-accent-warning' if job_post.apply_link.blank? %>"><%= job_post.apply_link.present? ? "Apply link set" : "No apply / official link" %></li>
-        <li class="<%= 'color-accent-warning' if job_post.category.blank? %>"><%= job_post.category.present? ? "Category set (filters, alerts)" : "No category: it won't appear in category filters" %></li>
+        <%= render "tag_checks", job_post: job_post %>
       </ul>
     </div>
   </aside>

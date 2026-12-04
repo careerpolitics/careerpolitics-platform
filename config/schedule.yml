@@ -266,15 +266,11 @@ mock_exams_refresh_all_pools:
   description: "Generates new AI question sets for all active mock tests, to review and publish (Sundays at 03:00 UTC)"
   cron: "0 3 * * 0"
   class: "MockExams::RefreshAllPoolsWorker"
-job_posts_daily_digest:
-  description: "Daily job alert digest and saved-job deadline reminders (runs hourly at :30, works in the hour set in admin)"
-  cron: "30 * * * *"
-  class: "JobPosts::DailyDigestWorker"
 mock_exams_finish_reminders:
   description: "Reminds people who left a mock test with time left (runs every 10 minutes)"
   cron: "*/10 * * * *"
   class: "MockExams::FinishReminderWorker"
 notifications_weekly_digest:
-  description: "Weekly push with the top posts in each person's tags (runs hourly at :30, works on the day and hour set in admin)"
+  description: "Weekly push with the top posts, new jobs and new mock tests in each person's tags (runs hourly at :30, works on the day and hour set in admin)"
   cron: "30 * * * *"
   class: "Notifications::WeeklyDigestWorker"

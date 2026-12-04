@@ -26,8 +26,7 @@
     <%= form.search_field :search, placeholder: "Search title or organisation", value: params[:search], class: "crayons-textfield", style: "max-width: 280px" %>
     <%= form.select :post_type, JobPost::POST_TYPES.values.map { |type| [job_post_type_label(type), type] },
                     { include_blank: "All types", selected: params[:post_type] }, class: "crayons-select", style: "max-width: 180px" %>
-    <%= form.select :category, JobPost::CATEGORIES.map { |category| [job_post_category_label(category), category] },
-                    { include_blank: "All categories", selected: params[:category] }, class: "crayons-select", style: "max-width: 180px" %>
+    <%= form.search_field :tag, placeholder: "Tag, e.g. bpsc", value: params[:tag], class: "crayons-textfield", style: "max-width: 160px" %>
     <label class="crayons-field crayons-field--checkbox">
       <%= check_box_tag :expiring, "1", params[:expiring].present?, class: "crayons-checkbox" %> Last date within 7 days
     </label>
@@ -50,7 +49,7 @@
           <tr>
             <th><input type="checkbox" class="crayons-checkbox" aria-label="Select all" data-select-all></th>
             <th>Title</th>
-            <th>Category</th>
+            <th>Tags</th>
             <th>Status</th>
             <th>Last date</th>
             <th>★</th>
@@ -70,7 +69,7 @@
                   <% if job_post.status_pending? && job_post.user %> · suggested by <%= link_to "@#{job_post.user.username}", admin_user_path(job_post.user), class: "c-link" %><% end %>
                 </small>
               </td>
-              <td><%= job_post_category_label(job_post.category) || "—" %><br><small class="color-secondary"><%= job_post.state %></small></td>
+              <td><%= job_post.tag_names.any? ? job_post.tag_names.map { |name| "##{name}" }.join(" ") : "—" %><br><small class="color-secondary"><%= job_post.state %></small></td>
               <td>
                 <% indicator = { "published" => "success", "pending" => "warning", "scheduled" => "info", "expired" => "danger" }[job_post.status] %>
                 <span class="c-indicator<%= " c-indicator--#{indicator}" if indicator %>"><%= job_post.status.humanize %></span>

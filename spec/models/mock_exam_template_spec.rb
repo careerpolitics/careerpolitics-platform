@@ -58,6 +58,44 @@ RSpec.describe MockExamTemplate, type: :model do
       t = create(:mock_exam_template, slug: "custom-slug")
       expect(t.slug).to eq("custom-slug")
     end
+
+    it "is temporary while the test is hidden, and final (then kept) once it's published" do
+      t = create(:mock_exam_template, title: "BPSC Prelims Full Mock Test", slug: nil, published: false)
+      expect(t).to be_temporary_slug
+
+      t.update!(published: true)
+      final = t.slug
+      expect(final).to match(/\Abpsc-prelims-full-mock-test-[0-9a-p]{1,4}\z/)
+
+      t.update!(title: "BPSC Prelims Full Mock Test (new pattern)")
+      expect(t.reload.slug).to eq(final)
+    end
+  end
+
+  describe "tags" do
+    it "takes up to 4 existing tags and keeps the first as its tag" do
+      %w[bpsc psc bihar].each { |name| create(:tag, name: name) }
+      t = create(:mock_exam_template, tag_list: %w[psc bpsc bihar])
+
+      expect(t.reload.tag_names).to eq(%w[psc bpsc bihar])
+      expect(t.tag.name).to eq("psc")
+      expect(build(:mock_exam_template, tag_list: %w[bpsc no_such_tag])).not_to be_valid
+    end
+
+    it "gives a test created with only a tag that tag as its list" do
+      tag = create(:tag, name: "ssc")
+
+      expect(create(:mock_exam_template, tag: tag).tag_names).to eq(%w[ssc])
+    end
+
+    it "links the open recruitments sharing any of its tags" do
+      %w[bpsc psc ssc].each { |name| create(:tag, name: name) }
+      t = create(:mock_exam_template, tag_list: %w[bpsc psc])
+      job = create(:job_post, tag_list: %w[psc])
+      create(:job_post, tag_list: %w[ssc])
+
+      expect(t.related_job_posts).to contain_exactly(job)
+    end
   end
 
   describe "#max_possible_score" do

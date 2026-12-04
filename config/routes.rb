@@ -382,6 +382,7 @@ Rails.application.routes.draw do
 
     resources :mock_exams, only: %i[index show], param: :slug do
       member do
+        post :save
         get :leaderboard, defaults: { format: :json }
         get :stats, defaults: { format: :json }
         get :sets, defaults: { format: :json }
@@ -542,6 +543,8 @@ Rails.application.routes.draw do
     get "/checkin", to: "pages#checkin"
     get "/💸", to: redirect("t/hiring")
     get "/survey", to: redirect("https://dev.to/ben/final-thoughts-on-the-state-of-the-web-survey-44nn")
+    # "Get alerts for #tag": follow the tag and turn job or mock test pushes on in one tap
+    post "/tag_alerts", to: "tag_alerts#create", as: :tag_alerts
     get "/search", to: "stories/articles_search#index"
     get "/community", to: "community#index", as: :community
 

@@ -1,6 +1,6 @@
 <%# locals: job_post, saved (Boolean), compact (on cards: the icon only)
-    The bookmark used for saving posts: outline, filled once saved. A saved job shows in the Reading List, and
-    its updates (admit card, result…) are notified. %>
+    The bookmark used for saving posts: outline, filled once saved. A bookmark only: a saved job shows in the
+    Reading List and the "Saved" filter, and sends no notifications (following the job's tags does). %>
 <% label = saved ? t("views.job_posts.card.saved") : t("views.job_posts.card.save") %>
 <% icon = crayons_icon_tag(saved ? "save-filled" : "save", aria_hidden: true) %>
 <% classes = compact ? "crayons-btn crayons-btn--ghost crayons-btn--icon" : "crayons-btn crayons-btn--outlined crayons-btn--icon-left" %>

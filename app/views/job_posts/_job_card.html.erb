@@ -28,6 +28,9 @@
       <% meta << tag.span(job_post.state) if job_post.state.present? && job_post.state != "All India" %>
       <%= safe_join(meta, tag.span("·", class: "job-card__dot", aria: { hidden: true })) %>
     </p>
+    <% if (freshness = job_post_freshness(job_post)) %>
+      <p class="job-card__fresh"><%= freshness %></p>
+    <% end %>
   </div>
   <%= render "job_posts/save_button", job_post: job_post, saved: saved, compact: true %>
 </article>

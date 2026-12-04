@@ -1,0 +1,53 @@
+pt:
+  views:
+    mock_exams:
+      js:
+        dashboard:
+          loading: Carregando painel…
+          load_failed: Não foi possível carregar seu painel.
+          heading: Meus simulados
+          all_tests: Todos os simulados
+          upgrade:
+            title: Você já usou os testes grátis de hoje
+            text: Membros CP++ podem fazer testes ilimitados.
+            button: Assinar o CP++
+          summary:
+            total_attempts: Total de tentativas
+            completed: Concluídos
+            best_score: Melhor pontuação
+            avg_accuracy: Precisão média
+            streak: Sequência
+            streak_value: "%{count}d"
+            percent: "%{value}%"
+            none: "—"
+          trend_heading: Suas pontuações ao longo do tempo
+          sections_heading: Precisão por seção
+          attempts_heading: Suas tentativas
+          search_placeholder: Buscar por nome do exame…
+          search_label: Buscar nas suas tentativas
+          performance:
+            label: Desempenho
+            all: Todos
+            high: "≥70%"
+            mid: 40–69%
+            low: "<40%"
+          sort:
+            label: Ordenar
+            newest: Mais recentes
+            oldest: Mais antigas
+            score_high: Melhores
+            score_low: Piores
+            percentile: Percentil
+          filtered:
+            one: "%{count} de %{total} tentativa"
+            other: "%{count} de %{total} tentativas"
+          clear: Limpar
+          empty: Nenhuma tentativa ainda.
+          empty_cta: Comece seu primeiro teste!
+          no_match: Nenhuma tentativa corresponde aos seus filtros.
+          attempt:
+            score: Pontuação
+            accuracy: Precisão
+            percentile: Percentil
+            review: Revisar
+            no_date: "—"

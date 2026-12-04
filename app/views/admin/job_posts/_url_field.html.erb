@@ -1,0 +1,20 @@
+<%# locals: form, job_post %>
+<%# Drafts have a temporary URL; the first publish gives the final one, which is kept (the title can change).
+    Changing it here on purpose keeps the old one as a redirect. %>
+<div class="crayons-field">
+  <% if job_post.new_record? || job_post.temporary_slug? %>
+    <span class="crayons-field__label">URL</span>
+    <p class="crayons-field__description">
+      Assigned when the post is first published (the title and a short suffix), then kept.
+      <% if job_post.persisted? %>
+        Preview for admins: <%= link_to job_post.path, job_post_path(job_post), class: "c-link", target: "_blank", rel: "noopener" %>
+      <% end %>
+    </p>
+  <% else %>
+    <%= form.label :slug, "URL", class: "crayons-field__label" %>
+    <div class="flex items-center gap-1"><span class="color-secondary">/jobs/</span><%= form.text_field :slug, class: "crayons-textfield", pattern: "[0-9a-z_\-]+" %></div>
+    <p class="crayons-field__description">
+      Kept when the title changes. If you change it, the old URL redirects here<% if job_post.previous_slugs.any? %> (old URLs: <%= job_post.previous_slugs.join(", ") %>)<% end %>.
+    </p>
+  <% end %>
+</div>

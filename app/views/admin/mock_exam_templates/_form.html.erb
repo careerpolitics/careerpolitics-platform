@@ -12,31 +12,43 @@
 
   <div class="flex flex-col gap-4">
     <div class="crayons-field">
-      <%= form.label :title, class: "crayons-field__label" %>
+      <%= form.label :title, class: "crayons-field__label" do %>
+        Title
+        <p class="crayons-field__description">Leave the year out ("BPSC Prelims Full Mock Test"): one test page builds up over the years.</p>
+      <% end %>
       <%= form.text_field :title, class: "crayons-textfield", required: true %>
     </div>
 
     <div class="grid grid-cols-2 gap-4">
       <div class="crayons-field">
-        <%= form.label :slug, class: "crayons-field__label" do %>
-          Slug
-          <p class="crayons-field__description">Auto-generated from title if left blank</p>
+        <%= form.label :slug, "URL", class: "crayons-field__label" do %>
+          URL
+          <p class="crayons-field__description">
+            <% if template.new_record? || template.temporary_slug? %>
+              Assigned when the test is first published (the title and a short suffix), then kept. Leave blank.
+            <% else %>
+              Kept when the title changes. If you change it, the old URL redirects here<% if template.previous_slugs.any? %> (old: <%= template.previous_slugs.join(", ") %>)<% end %>.
+            <% end %>
+          </p>
         <% end %>
-        <%= form.text_field :slug, class: "crayons-textfield" %>
+        <%= form.text_field :slug, class: "crayons-textfield", value: (template.slug unless template.temporary_slug?),
+                                   pattern: "[0-9a-z_\\-]+" %>
       </div>
 
-      <div class="crayons-field">
-        <%= form.label :tag_name, "Tag", class: "crayons-field__label" do %>
-          Tag
-          <p class="crayons-field__description">The exam, as a tag (required). People following it see this test first and hear about new sets; job posts with the same tag link here.</p>
+      <div class="crayons-field" data-tags-field>
+        <%= form.label :tag_list, "Tags", class: "crayons-field__label" do %>
+          Tags
+          <p class="crayons-field__description">
+            Up to <%= MockExamTemplate::MAX_TAG_LIST_SIZE %> existing tags, comma-separated, the exam first (required), e.g.
+            bpsc, psc. People following any of them see the test under For you and can get alerts for new sets; job posts
+            sharing a tag link here.
+          </p>
         <% end %>
-        <%= form.select :tag_name,
-                        options_for_select(
-                          @tags.map { |t| [t.name, t.name] },
-                          template.tag&.name
-                        ),
-                        { include_blank: "Select a tag..." },
-                        class: "crayons-select" %>
+        <%= form.text_field :tag_list, value: (template.tag_list_changed? ? template.tag_list : template.tag_names).join(", "),
+                                       class: "crayons-textfield", list: "mock-exam-tag-options", placeholder: "bpsc, psc" %>
+        <datalist id="mock-exam-tag-options">
+          <% @tags.each do |tag| %><option value="<%= tag.name %>"></option><% end %>
+        </datalist>
       </div>
     </div>
 

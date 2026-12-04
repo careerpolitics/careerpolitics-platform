@@ -23,7 +23,9 @@ module Stories
 
       set_stories(number_of_articles: @number_of_articles, tag: @tag, page: @page)
 
-      set_surrogate_key_header @stories.map(&:record_key), @tag.record_key, tag_feed_surrogate_key
+      # tag-<name>-jobs-tests: the "Open jobs" / "Mock tests" blocks (purged when a job or test with the tag changes)
+      set_surrogate_key_header @stories.map(&:record_key), @tag.record_key, tag_feed_surrogate_key,
+                               "tag-#{@tag.name}-jobs-tests"
       set_cache_control_headers(86_400,
                                 stale_while_revalidate: 1000,
                                 stale_if_error: 86_400)

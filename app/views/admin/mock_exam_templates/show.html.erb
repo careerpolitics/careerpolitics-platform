@@ -14,12 +14,22 @@
     <div class="crayons-card p-4">
       <h3 class="crayons-subtitle-2 mb-3">Template Details</h3>
       <dl class="grid grid-cols-2 gap-2">
-        <dt class="fw-bold">Slug:</dt>
-        <dd><code><%= @template.slug %></code></dd>
-        <dt class="fw-bold">Tag:</dt>
-        <dd><%= @template.tag ? link_to(@template.tag.name, "/t/#{@template.tag.name}", target: "_blank") : "None" %></dd>
-        <dt class="fw-bold">Exam (tag):</dt>
-        <dd><%= @template.tag ? "##{@template.tag.name}" : "—" %></dd>
+        <dt class="fw-bold">URL:</dt>
+        <dd>
+          <% if @template.temporary_slug? %>
+            Assigned when published (temporary: <code><%= @template.slug %></code>)
+          <% else %>
+            <code>/mock_exams/<%= @template.slug %></code><% if @template.previous_slugs.any? %> · old URLs redirect: <%= @template.previous_slugs.join(", ") %><% end %>
+          <% end %>
+        </dd>
+        <dt class="fw-bold">Tags:</dt>
+        <dd>
+          <% if @template.tag_names.any? %>
+            <%= safe_join(@template.tag_names.map { |name| link_to("##{name}", "/t/#{name}", target: "_blank", rel: "noopener") }, " ") %>
+          <% else %>
+            None
+          <% end %>
+        </dd>
         <dt class="fw-bold">Questions:</dt>
         <dd><%= @template.total_questions %></dd>
         <dt class="fw-bold">Duration:</dt>

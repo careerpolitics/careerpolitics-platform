@@ -77,6 +77,15 @@ pt:
         label: Brand color
         description: Used for backgrounds, borders etc.
     reading_list:
+      tabs:
+        posts: "Postagens"
+        jobs: "Vagas"
+        mock_tests: "Simulados"
+      jobs_hint: "Cada vaga mostra em que etapa está, as que fecham primeiro no topo. Salvar é um favorito: siga as tags de uma vaga para receber alertas."
+      jobs_empty: "Nenhuma vaga salva ainda."
+      browse_jobs: "Ver vagas"
+      tests_empty: "Nenhum simulado salvo ainda."
+      browse_tests: "Ver simulados"
       meta:
         title: Reading List
         description: My saved posts.

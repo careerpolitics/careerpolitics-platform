@@ -1,0 +1,30 @@
+<%# locals: job_post %>
+<%# On the first screen: the current stage, its date and note, and when it changed ("Latest updates · last updated").
+    This is where a postponement or a cancellation is seen: stages notify no one unless the team announces them.
+    A closed post gets a clear banner instead. %>
+<% current = job_post.current_update %>
+<% if job_post.closed? %>
+  <section class="job-latest job-latest--closed" role="status">
+    <p class="job-latest__label"><%= t("views.job_posts.show.closed_banner") %></p>
+    <% if job_post.deadline_at %>
+      <p class="job-latest__title"><%= t("views.job_posts.show.closed_on", date: l(job_post.deadline_at.to_date, format: :long)) %></p>
+    <% end %>
+    <p class="job-latest__note">
+      <%= job_post.primary_tag_name ? t("views.job_posts.show.closed_follow_hint", tag: job_post.primary_tag_name) : t("views.job_posts.show.closed_save_hint") %>
+    </p>
+  </section>
+<% elsif current %>
+  <% since = (current.current_since || current.created_at).to_date %>
+  <section class="job-latest" aria-labelledby="job-latest-title">
+    <p class="job-latest__label"><%= t("views.job_posts.show.latest_update", date: l(since, format: :short)) %></p>
+    <p class="job-latest__title" id="job-latest-title">
+      <%= current.display_title %>: <%= current.event_date ? l(current.event_date, format: :long) : t("views.job_posts.show.date_tba") %>
+      <% if job_post.online_form? && current.kind == "online_form" && job_post.days_left&.positive? %>
+        · <%= t("views.job_posts.show.days_left", count: job_post.days_left) %>
+      <% end %>
+    </p>
+    <% if current.notes.present? %><div class="job-latest__note"><%= job_post_note_html(current.notes) %></div><% end %>
+    <% if current.open_ended? %><p class="job-latest__note"><%= t("views.job_posts.show.open_until_dated") %></p><% end %>
+    <%= link_to t("views.job_posts.show.see_timeline"), "#stage-#{current.id}", class: "job-latest__link crayons-link" %>
+  </section>
+<% end %>

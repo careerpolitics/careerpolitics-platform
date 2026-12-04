@@ -1,0 +1,20 @@
+<%# locals: template, saved (Boolean), compact (on cards: the icon only)
+    The bookmark used for posts and jobs: outline, filled once saved. A bookmark only: the test shows under
+    "Mock tests" in the Reading List; it sends no notifications. %>
+<% label = saved ? t("views.mock_exams.save.saved") : t("views.mock_exams.save.save") %>
+<% icon = crayons_icon_tag(saved ? "save-filled" : "save", aria_hidden: true) %>
+<% classes = compact ? "crayons-btn crayons-btn--ghost crayons-btn--icon" : "crayons-btn crayons-btn--outlined crayons-btn--icon-left" %>
+<% if user_signed_in? %>
+  <%= button_to save_mock_exam_path(template.slug), method: :post,
+                form_class: "job-save#{' job-save--compact' if compact}",
+                class: "#{classes}#{' job-save--on' if saved}",
+                title: saved ? label : t("views.mock_exams.save.hint"),
+                aria: { pressed: saved, label: "#{label}: #{template.title}" } do %>
+    <%= icon %><% unless compact %><span class="job-actions__text"><%= label %></span><% end %>
+  <% end %>
+<% else %>
+  <%= link_to new_user_session_path, class: "job-save#{' job-save--compact' if compact} #{classes}",
+                                     title: t("views.mock_exams.save.sign_in"), aria: { label: t("views.mock_exams.save.sign_in") } do %>
+    <%= icon %><% unless compact %><span class="job-actions__text"><%= label %></span><% end %>
+  <% end %>
+<% end %>

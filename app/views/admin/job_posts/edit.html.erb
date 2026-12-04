@@ -8,11 +8,12 @@
   <%= link_to "Delete", admin_job_post_path(@job_post), data: { method: :delete, confirm: "Delete this job post?" }, class: "crayons-btn crayons-btn--danger crayons-btn--s" %>
 </header>
 
-<%# One post per recruitment: its stages are added here as they're announced (outside the main form) %>
+<%# One post per recruitment, even when it's re-advertised: its stages are added here as they're announced, and
+    edited or deleted (outside the main form) %>
 <section class="crayons-card p-6 mb-4" id="stages">
   <h2 class="crayons-subtitle-1">
     Stages
-    <small class="color-secondary fw-normal">· <%= pluralize(@job_post.saved_jobs.count, "person", plural: "people") %> saved this job</small>
+    <small class="color-secondary fw-normal">· <%= pluralize(@job_post.saved_jobs.count, "person", plural: "people") %> saved this job (a bookmark: saving sends them nothing)</small>
   </h2>
   <% current = @job_post.current_update %>
   <% if @job_post.updates.any? %>
@@ -26,12 +27,14 @@
                 <%= job_post_stage_label(update.kind) %>
                 <% if update == current %><span class="c-indicator c-indicator--info">current</span><% end %>
               </td>
-              <td><%= update.display_title %><% if update.notes.present? %><br><small class="color-secondary"><%= update.notes.truncate(80) %></small><% end %></td>
-              <td><%= update.event_date ? l(update.event_date, format: :long) : "—" %></td>
+              <td><%= update.display_title %><% if update.notes.present? %><br><small class="color-secondary"><%= strip_tags(job_post_note_html(update.notes)).squish.truncate(80) %></small><% end %></td>
+              <td><%= update.event_date ? l(update.event_date, format: :long) : tag.em("To be announced") %></td>
               <td><% if update.url.present? %><%= link_to(update.pdf? ? "PDF" : "Link", update.url, class: "c-link", target: "_blank", rel: "noopener") %><% else %>—<% end %></td>
-              <td>
-                <%= link_to "Remove", admin_job_post_update_path(@job_post, update), data: { method: :delete, confirm: "Remove this stage?" },
-                                                                                   class: "crayons-btn crayons-btn--s crayons-btn--ghost" %>
+              <td class="whitespace-nowrap">
+                <%= link_to "Edit", edit_admin_job_post_update_path(@job_post, update), class: "crayons-btn crayons-btn--s crayons-btn--ghost" %>
+                <%= link_to "Delete", admin_job_post_update_path(@job_post, update),
+                            data: { method: :delete, confirm: "Delete this stage? Use Edit for a postponed or cancelled exam; Delete is for mistakes." },
+                            class: "crayons-btn crayons-btn--s crayons-btn--ghost-dimmed" %>
               </td>
             </tr>
           <% end %>
@@ -42,25 +45,9 @@
     <p class="color-secondary mt-2">No stages yet: the post shows its notice and last date. Add the admit card, exam, results… here as they're announced.</p>
   <% end %>
 
-  <%= form_with model: JobPostUpdate.new, url: admin_job_post_updates_path(@job_post), method: :post, local: true, class: "grid gap-3 mt-4" do |form| %>
-    <div class="grid gap-3 m:grid-cols-3">
-      <%= form.select :kind, JobPostUpdate::KINDS.map { |kind| [job_post_stage_label(kind), kind] },
-                      { selected: "admit_card" }, class: "crayons-select", aria: { label: "Stage" } %>
-      <%= form.text_field :title, class: "crayons-textfield", placeholder: "Title (optional), e.g. Mains admit card" %>
-      <%= form.date_field :event_date, class: "crayons-textfield", aria: { label: "Date" } %>
-    </div>
-    <%= form.url_field :url, class: "crayons-textfield", placeholder: "Official link or PDF (https://…)" %>
-    <label class="crayons-field__label" for="job_post_update_pdf_mirror">Copy of the PDF (optional; shown if the official site is down)</label>
-    <%= form.file_field :pdf_mirror, accept: "application/pdf", class: "crayons-textfield" %>
-    <%= form.text_area :notes, rows: 2, class: "crayons-textfield", placeholder: "Notes (optional)" %>
-    <div class="flex gap-3 items-center">
-      <%= form.submit "Add stage & notify savers", class: "crayons-btn" %>
-      <span class="color-secondary fs-s">
-        The date is the one that matters: the last date, exam date or result date. The post's stage chip becomes this
-        stage, it stays listed until the stage is over, and everyone who saved it gets a push.
-      </span>
-    </div>
-  <% end %>
+  <h3 class="crayons-subtitle-2 mt-6">Add a stage</h3>
+  <%= render "admin/job_post_updates/form", job_post: @job_post, update: JobPostUpdate.new(kind: "admit_card"),
+                                            url: admin_job_post_updates_path(@job_post), method: :post %>
 </section>
 
 <%= render "form", job_post: @job_post, url: admin_job_post_path(@job_post), method: :patch %>

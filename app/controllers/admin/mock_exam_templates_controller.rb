@@ -1,5 +1,7 @@
 module Admin
   class MockExamTemplatesController < Admin::ApplicationController
+    include TagListParam
+
     layout "admin"
     before_action :set_tags, only: %i[new create edit update]
 
@@ -385,11 +387,12 @@ module Admin
         permitted[:sections_config] = sections_from_rows(rows.map { |row| row.permit(:name, :count, :type, :topics, :duration_minutes) })
       end
 
-      tag_name = params[:mock_exam_template][:tag_name].presence
-      if tag_name
-        tag = Tag.find_by(name: tag_name.strip.downcase)
-        permitted[:tag_id] = tag&.id
+      # Up to 4 existing tags, the primary first (the model keeps tag_id on the primary one)
+      if params[:mock_exam_template].key?(:tag_list)
+        permitted[:tag_list] = parse_tag_list(params[:mock_exam_template][:tag_list])
       end
+      # A blank URL field keeps the current URL (a new test gets a temporary one until it's published)
+      permitted.delete(:slug) if permitted[:slug].blank?
 
       permitted
     rescue JSON::ParserError

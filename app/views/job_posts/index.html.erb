@@ -7,9 +7,9 @@
   <meta property="og:title" content="<%= page_title %>">
   <meta property="og:description" content="<%= t("views.job_posts.index.meta_description", year: year) %>">
   <meta property="og:type" content="website">
-  <%# Type / category / state / qualification lists are worth indexing; search and paging aren't %>
-  <link rel="canonical" href="<%= URL.url(job_posts_filter_path(@filters.slice(:type, :category, :state, :qualification))) %>">
-  <% if @filters.slice(:q, :closing, :closed).any? %>
+  <%# Type / tag / state / qualification lists are worth indexing; search, paging and "For you" aren't %>
+  <link rel="canonical" href="<%= URL.url(job_posts_filter_path(@filters.slice(:type, :tag, :state, :qualification))) %>">
+  <% if @filters.slice(:q, :closing, :closed, :filter).any? %>
     <meta name="robots" content="noindex, follow">
   <% end %>
 <% end %>
@@ -20,15 +20,27 @@
   <div class="jobs__top">
     <%# The heading is for search engines and screen readers; the site's (and app's) own search covers jobs %>
     <h1 class="screen-reader-only"><%= t("views.job_posts.index.heading") %></h1>
-    <% filter_count = @filters.slice(:category, :state, :qualification, :closing, :closed).size %>
+    <% filter_count = @filters.slice(:tag, :state, :qualification, :closing, :closed).size %>
     <div class="jobs-tabs-row">
     <nav class="jobs-tabs" aria-label="<%= t("views.job_posts.index.heading") %>">
       <ul class="crayons-navigation crayons-navigation--horizontal">
+        <%# "For you": jobs in the tags the person follows %>
+        <% if @followed_tag_names.any? %>
+          <% for_you = @filters[:filter] == "following" && @filters[:type].blank? %>
+          <li>
+            <%= link_to job_posts_filter_path(@filters, type: nil, filter: "following"),
+                        class: "crayons-navigation__item#{" crayons-navigation__item--current" if for_you}",
+                        aria: { current: (for_you ? "page" : nil) } do %>
+              <%= t("views.job_posts.index.for_you") %> <span class="jobs-tab__count"><%= @for_you_count %></span>
+            <% end %>
+          </li>
+        <% end %>
+        <% all = @filters[:type].blank? && @filters[:filter].blank? %>
         <li>
-          <%= link_to job_posts_filter_path(@filters, type: nil),
-                      class: "crayons-navigation__item#{' crayons-navigation__item--current' if @filters[:type].blank?}",
-                      aria: { current: (@filters[:type].blank? ? "page" : nil) } do %>
-            <%= t("views.job_posts.index.all") %> <span class="jobs-tab__count"><%= @type_counts_total %></span>
+          <%= link_to job_posts_filter_path(@filters, type: nil, filter: nil),
+                      class: "crayons-navigation__item#{" crayons-navigation__item--current" if all}",
+                      aria: { current: (all ? "page" : nil) } do %>
+            <%= t("views.job_posts.index.all") %> <span class="jobs-tab__count"><%= @all_count %></span>
           <% end %>
         </li>
         <% JobPost::POST_TYPES.each_value do |type| %>
@@ -54,9 +66,9 @@
     <% if filter_count.positive? %>
       <%# What's applied, one tap to remove (phones; the sidebar shows it on desktop) %>
       <div class="jobs-applied">
-        <% @filters.slice(:category, :state, :qualification, :closing, :closed).each do |key, value| %>
+        <% @filters.slice(:tag, :state, :qualification, :closing, :closed).each do |key, value| %>
           <% label = case key
-                     when :category then job_post_category_label(value)
+                     when :tag then "##{value}"
                      when :qualification then job_post_qualification_label(value)
                      when :closing then t("views.job_posts.index.closing_soon")
                      when :closed then t("views.job_posts.index.show_closed")
@@ -69,15 +81,8 @@
         <% end %>
       </div>
     <% end %>
-    <% follow_tag = @filters[:category].present? ? JobPost.new(category: @filters[:category]).tag : nil %>
-    <% if follow_tag %>
-      <%# The same follow as on the tag page: posts and jobs for #tag in one (followButtons.js) %>
-      <div class="jobs-follow crayons-card crayons-card--secondary">
-        <span><%= t("views.job_posts.index.follow_hint", tag: follow_tag.name) %></span>
-        <button class="crayons-btn crayons-btn--outlined follow-action-button" data-info="<%= DataInfo.to_json(object: follow_tag) %>">
-          <%= t("views.job_posts.index.follow", tag: follow_tag.name) %>
-        </button>
-      </div>
+    <% if @filter_tag %>
+      <%= render "job_posts/tag_alerts", tag: @filter_tag, kind: "jobs", alerts_on: @job_alerts_on %>
     <% end %>
   </div>
 
@@ -86,6 +91,7 @@
     <%= form_with url: job_posts_path, method: :get, local: true, class: "jobs-filter-form crayons-card", data: { jobs_filter_form: true } do %>
       <% if @filters[:type].present? %><%= hidden_field_tag :type, @filters[:type], id: nil %><% end %>
       <% if @filters[:q].present? %><%= hidden_field_tag :q, @filters[:q], id: nil %><% end %>
+      <% if @filters[:filter].present? %><%= hidden_field_tag :filter, @filters[:filter], id: nil %><% end %>
       <div class="jobs-filter-form__head">
         <h2 class="jobs-filter-form__title"><%= t("views.job_posts.index.filters") %></h2>
         <button type="button" class="crayons-btn crayons-btn--ghost crayons-btn--icon jobs-filter-form__close" data-jobs-filter-close
@@ -93,11 +99,10 @@
       </div>
 
       <label class="jobs-filter">
-        <span class="jobs-filter__label"><%= t("views.job_posts.index.category") %></span>
-        <%= select_tag :category,
-                       options_for_select(JobPost::CATEGORIES.map { |c| [job_post_category_label(c), c] }, @filters[:category]),
-                       include_blank: t("views.job_posts.index.any_category"), id: nil,
-                       class: "crayons-select#{' jobs-filter--set' if @filters[:category]}" %>
+        <span class="jobs-filter__label"><%= t("views.job_posts.index.tag") %></span>
+        <%= select_tag :tag, options_for_select(@tag_options.map { |name| ["##{name}", name] }, @filters[:tag]),
+                       include_blank: t("views.job_posts.index.any_tag"), id: nil,
+                       class: "crayons-select#{" jobs-filter--set" if @filters[:tag]}" %>
       </label>
       <label class="jobs-filter">
         <span class="jobs-filter__label"><%= t("views.job_posts.index.state") %></span>
@@ -164,7 +169,7 @@
     <% else %>
       <div class="jobs-empty crayons-card">
         <h3><%= t("views.job_posts.index.empty_title") %></h3>
-        <p><%= t("views.job_posts.index.empty_text") %></p>
+        <p><%= t(@filters[:filter] ? "views.job_posts.index.empty_for_you" : "views.job_posts.index.empty_text") %></p>
         <%= link_to t("views.job_posts.index.clear"), job_posts_path, class: "crayons-btn crayons-btn--secondary" %>
       </div>
     <% end %>

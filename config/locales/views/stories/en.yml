@@ -2,6 +2,11 @@
 en:
   views:
     stories:
+      tag_hub:
+        jobs: "Open jobs in #%{tag}"
+        tests: "Mock tests for #%{tag}"
+        all_jobs: "See all jobs →"
+        all_tests: "See all mock tests →"
       meta:
         description_tagged: "%{tag} content on %{name}"
         page: " Page %{page}"

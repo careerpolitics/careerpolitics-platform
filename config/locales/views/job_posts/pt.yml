@@ -1,27 +1,197 @@
 pt:
   views:
+    notifications:
+      job:
+        alert: "Nova vaga em #%{tag}"
+        alert_no_tag: Nova vaga
+        update: "Nova atualização: %{stage}"
     job_posts:
-      index:
-        organization: Organização
-        vacancies: Total de vagas
-        salary: Salário
-        qualification: Qualificação
-        exam_date: Data do exame
+      types:
+        online_form: Formulário online
+        admit_card: Cartão de admissão
+        new_update: Resultado
+        answer_key: Gabarito
+      qualifications:
+        10th: 10º ano
+        12th: 12º ano
+        iti: ITI
+        diploma: Diploma técnico
+        graduate: Graduação
+        post_graduate: Pós-graduação
+        b_ed: B.Ed
+      stages:
+        notification: Edital
+        online_form: Formulário online
+        admit_card: Cartão de admissão
+        exam: Prova
+        answer_key: Gabarito
+        result: Resultado
+        interview: Entrevista
+        document_verification: Verificação de documentos
+        medical: Exame médico
+        final_result: Resultado final
+        other: Atualização
+      # O campo de data do formulário de etapa (admin), conforme o tipo de etapa
+      stage_date_labels:
         last_date: Data limite
+        exam_date: Data da prova
+        exam_date_admit_card: Data da prova (não a data de divulgação)
+        event_date: Data
+        declared_on: Divulgado em
+        other: Data
+      status:
+        open: Aberta
+        closes_today: Encerra hoje
+        closes_tomorrow: Encerra amanhã
+        closes_in:
+          one: Encerra em %{count} dia
+          other: Encerra em %{count} dias
+        closed: Encerrada
+        exam_on: "Prova em %{date}"
+        result_awaited: Prova realizada · resultado pendente
+        date_tba: "%{stage} · data a ser anunciada"
+        out: Já disponível
+        stage_now: "%{stage}"
+        new: Nova
+      # "Receber alertas de #tag": seguir a tag e ativar esse tipo de push com um toque
+      alerts:
+        hint:
+          jobs: "Novas vagas em #%{tag}, e os cartões de admissão, datas de prova e resultados que a equipe anuncia, como alertas push"
+          mock_tests: "Novos simulados em #%{tag} como alertas push"
+        "on":
+          jobs: "Você recebe alertas de novas vagas em #%{tag}"
+          mock_tests: "Você recebe alertas de novos simulados em #%{tag}"
+        get: "Receber alertas de #%{tag}"
+        turn_on: Ativar alertas
+      index:
+        meta_title: "Vagas no governo, cartões de admissão e resultados %{year} - %{community}"
+        meta_description: "Últimas vagas no governo, formulários online, cartões de admissão e resultados de %{year} em toda a Índia: UPSC, SSC, bancos, ferrovias, polícia, ensino e vagas estaduais, com datas limite e requisitos."
+        heading: Vagas
+        lead: Vagas no governo, cartões de admissão e resultados, atualizados diariamente.
+        search_placeholder: "Buscar vagas, ex.: SSC, banco, professor"
+        search: Buscar
+        for_you: Para você
+        all: Todas
+        filters: Filtros
+        tag: Prova / tag
+        any_tag: Todas as tags
+        state: Estado
+        any_state: Todos os estados
+        qualification: Qualificação
+        any_qualification: Qualquer qualificação
+        closing_soon: Encerrando em breve
+        show_closed: Incluir encerradas
+        apply: Mostrar resultados
+        close: Fechar
+        remove_filter: "Remover filtro: %{filter}"
+        clear: Limpar filtros
+        featured: Destaques
+        latest: Mais recentes
+        results:
+          one: "%{count} vaga"
+          other: "%{count} vagas"
+        empty_title: Nenhuma vaga corresponde a esses filtros
+        empty_text: Tente outra tag ou outro estado, ou limpe os filtros.
+        empty_for_you: Nenhuma vaga aberta nas tags que você segue no momento. Siga a tag de uma prova para ver as vagas dela aqui.
+        closing_widget: Encerrando em breve
+        days_short: "%{count}d"
+        suggest: Sugerir uma vaga
+        follow: "Seguir #%{tag}"
+        posts: vagas
+        last_date: Data limite
+        exam: Prova
+      reading_list:
+        title: Vagas
+      card:
+        save: Salvar
+        saved: Salva
+        save_hint: Salvar na sua lista de leitura
+        sign_in_to_save: Entre para salvar vagas
+        updated_ago: "Atualizada há %{time}: %{stage}"
+        posted_ago: "Publicada há %{time}"
       show:
-        breadcrumb_home: Início
-        breadcrumb_jobs: Vagas
-        posted_by: "Publicado por %{name}"
-        deadline: "Prazo: %{date}"
-        organization: Organização
-        location: Localização
-        employment_type: Tipo de emprego
+        posted: "Publicada em %{date}"
+        updated: "Atualizada em %{date}"
         vacancies: Vagas
-        salary_range: Faixa salarial
-        category: Categoria
-        eligibility: Elegibilidade
+        qualification: Qualificação
+        age_limit: Limite de idade
+        age_range: "%{min}–%{max} anos"
+        application_fee: Taxa de inscrição
+        salary: Salário
+        location: Local
+        department: Departamento
         important_dates: Datas importantes
-        application_link: Link de candidatura
-        source: Fonte
+        in_days:
+          one: em %{count} dia
+          other: em %{count} dias
+        last_date: Data limite para inscrição
+        exam_date: Data da prova
+        about: Sobre esta vaga
+        eligibility: Requisitos
+        official_links: Links oficiais
+        apply_online: Inscrever-se online
+        download_admit_card: Baixar cartão de admissão
+        check_result: Ver resultado
+        view_answer_key: Ver gabarito
+        notification_pdf: Edital oficial (PDF)
+        notification_mirror: Cópia do edital (caso o site oficial esteja fora do ar)
+        pdf_copy: Cópia do PDF
+        official_website: Site oficial
+        full_article: "Artigo completo: conteúdo programático, formato da prova e mais"
+        source: "Fonte: %{name}"
         related_jobs: Vagas relacionadas
+        timeline: Linha do tempo
+        timeline_notice: Edital publicado
+        timeline_current: Mais recente
+        latest_update: "Última atualização · %{date}"
+        date_tba: Data a ser anunciada
+        open_until_dated: A vaga continua aberta até que a nova data seja definida.
+        see_timeline: Ver a linha do tempo
+        closed_banner: Inscrições encerradas
+        closed_on: "A data limite foi %{date}."
+        closed_follow_hint: "Siga #%{tag} para saber do próximo recrutamento."
+        closed_save_hint: Salve-a para mantê-la na sua lista de leitura.
+        view: Ver
+        practice: Pratique para esta prova
+        share_copy: Copiar link
+        share_copied: Copiado para a área de transferência
+        share_x: Compartilhar no X
+        share_linkedin: Compartilhar no LinkedIn
+        share_whatsapp: Compartilhar no WhatsApp
+        share_facebook: Compartilhar no Facebook
+        share_via: Compartilhar via…
+        mock_questions: "%{count} questões"
+        share: Compartilhar
+        link_copied: Link copiado
+        not_published_notice: Esta vaga ainda não é pública (%{status}).
+        days_left:
+          one: "%{count} dia restante"
+          other: "%{count} dias restantes"
         edit: Editar
+      form:
+        new_title: Sugerir uma vaga
+        edit_title: Editar vaga
+        intro: As vagas são revisadas por um administrador antes de aparecerem.
+        submit: Enviar para revisão
+        save: Salvar alterações
+        cancel: Cancelar
+        submitted: Vaga enviada. Ela aparecerá depois que um administrador a revisar.
+        updated: Vaga atualizada. As alterações são revisadas antes de aparecerem.
+        errors: Corrija os itens a seguir
+        title: Título
+        post_type: Tipo
+        organization: Organização
+        department: Departamento (opcional)
+        state: Estado
+        location: Local (opcional)
+        deadline: Data limite para inscrição
+        exam_date: Data da prova
+        qualification_levels: Qualificação
+        qualification_details: Detalhes dos requisitos (opcional)
+        vacancies: Vagas
+        description: Detalhes
+        apply_url: URL de inscrição online
+        notification_url: URL do PDF do edital
+        official_website: Site oficial
+        link: Artigo complementar neste site (opcional)
+        choose: Escolher…

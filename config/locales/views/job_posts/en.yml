@@ -11,18 +11,6 @@ en:
         admit_card: Admit Card
         new_update: Result
         answer_key: Answer Key
-      categories:
-        ssc: SSC
-        banking: Banking
-        railway: Railway
-        upsc: UPSC
-        state_psc: State PSC
-        police: Police
-        defence: Defence
-        teaching: Teaching
-        engineering: Engineering
-        medical: Medical
-        other: Other
       qualifications:
         10th: 10th
         12th: 12th
@@ -43,6 +31,14 @@ en:
         medical: Medical exam
         final_result: Final result
         other: Update
+      # The date field of the admin stage form, by stage kind
+      stage_date_labels:
+        last_date: Last date
+        exam_date: Exam date
+        exam_date_admit_card: Exam date (not the release date)
+        event_date: Date
+        declared_on: Declared on
+        other: Date
       status:
         open: Open
         closes_today: Closes today
@@ -52,9 +48,21 @@ en:
           other: Closes in %{count} days
         closed: Closed
         exam_on: "Exam %{date}"
+        result_awaited: Exam held · result awaited
+        date_tba: "%{stage} · date to be announced"
         out: Out now
         stage_now: "%{stage}"
         new: New
+      # "Get alerts for #tag": follow the tag and turn that kind of push on in one tap
+      alerts:
+        hint:
+          jobs: "New jobs in #%{tag}, and the admit cards, exam dates and results the team announces, as push alerts"
+          mock_tests: "New mock tests in #%{tag} as push alerts"
+        "on":
+          jobs: "You get alerts for new jobs in #%{tag}"
+          mock_tests: "You get alerts for new mock tests in #%{tag}"
+        get: "Get alerts for #%{tag}"
+        turn_on: Turn on alerts
       index:
         meta_title: "Government Jobs, Admit Cards and Results %{year} - %{community}"
         meta_description: "Latest government jobs, online forms, admit cards and results for %{year} across India: UPSC, SSC, Banking, Railway, Police, Teaching and state jobs, with last dates and eligibility."
@@ -62,10 +70,11 @@ en:
         lead: Government jobs, admit cards and results, updated daily.
         search_placeholder: "Search jobs, e.g. SSC, bank, teacher"
         search: Search
+        for_you: For you
         all: All
         filters: Filters
-        category: Category
-        any_category: All categories
+        tag: Exam / tag
+        any_tag: All tags
         state: State
         any_state: All states
         qualification: Qualification
@@ -82,12 +91,12 @@ en:
           one: "%{count} post"
           other: "%{count} posts"
         empty_title: No jobs match these filters
-        empty_text: Try another category or state, or clear the filters.
+        empty_text: Try another tag or state, or clear the filters.
+        empty_for_you: No open jobs in the tags you follow right now. Follow an exam's tag to see its jobs here.
         closing_widget: Closing soon
         days_short: "%{count}d"
         suggest: Suggest a job post
         follow: "Follow #%{tag}"
-        follow_hint: "Get new jobs and posts in #%{tag}"
         posts: posts
         last_date: Last date
         exam: Exam
@@ -96,8 +105,10 @@ en:
       card:
         save: Save
         saved: Saved
-        save_hint: Save to get admit card and result updates
+        save_hint: Save to your Reading List
         sign_in_to_save: Log in to save jobs
+        updated_ago: "Updated %{time} ago: %{stage}"
+        posted_ago: "Posted %{time} ago"
       show:
         posted: "Posted %{date}"
         updated: "Updated %{date}"
@@ -132,10 +143,14 @@ en:
         timeline: Timeline
         timeline_notice: Notification published
         timeline_current: Latest
-        closed_save_hint: Applications are closed. Bookmark it to hear about the next stage.
-        earlier_stages:
-          one: Show %{count} earlier stage
-          other: Show %{count} earlier stages
+        latest_update: "Latest update · %{date}"
+        date_tba: Date to be announced
+        open_until_dated: The post stays open until the new date is set.
+        see_timeline: See the timeline
+        closed_banner: Applications closed
+        closed_on: "The last date was %{date}."
+        closed_follow_hint: "Follow #%{tag} to hear about the next recruitment."
+        closed_save_hint: Save it to keep it in your Reading List.
         view: View
         practice: Practice for this exam
         share_copy: Copy link
@@ -148,7 +163,6 @@ en:
         mock_questions: "%{count} questions"
         share: Share
         link_copied: Link copied
-        closed_notice: Applications for this post are closed.
         not_published_notice: This post isn't public yet (%{status}).
         days_left:
           one: "%{count} day left"
@@ -168,7 +182,6 @@ en:
         post_type: Type
         organization: Organization
         department: Department (optional)
-        category: Category
         state: State
         location: Location (optional)
         deadline: Last date to apply

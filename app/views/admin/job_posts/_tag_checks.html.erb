@@ -1,0 +1,12 @@
+<%# locals: job_post %>
+<%# Each tag with its followers (who could get the push), or a warning when there are none %>
+<% tags = Tag.where(name: job_post.tag_names).index_by(&:name) %>
+<% followers = Follow.where(followable_type: %w[ActsAsTaggableOn::Tag Tag], followable_id: tags.values.map(&:id)).group(:followable_id).count %>
+<% if job_post.tag_names.empty? %>
+  <li class="color-accent-warning">No tags: nobody hears about it, and it appears under no tag or "For you"</li>
+<% else %>
+  <% job_post.tag_names.each do |name| %>
+    <% count = tags[name] ? followers[tags[name].id].to_i : 0 %>
+    <li class="<%= 'color-accent-warning' if count.zero? %>">#<%= name %>: <%= count.zero? ? "no followers yet" : pluralize(count, "follower") %></li>
+  <% end %>
+<% end %>
