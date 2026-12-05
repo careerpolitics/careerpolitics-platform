@@ -6,7 +6,7 @@ module Users
     self.table_name_prefix = "users_"
 
     # The daily job digest and the deadline reminders are gone (jobs and mock tests from followed tags are opt-in
-    # pushes, like posts); the columns are dropped in the next release
+    # pushes, like posts). Dropped by migration 20261205130000; the ignore can go in the release after it.
     self.ignored_columns += %w[mobile_job_alert_mode mobile_job_deadline_reminders]
 
     # Every email consent MLH Core mirrors (onto a Customer.io subscription

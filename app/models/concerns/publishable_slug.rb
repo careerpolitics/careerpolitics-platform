@@ -2,7 +2,8 @@
 # public), and its final slug (the title, then a short random suffix) the first time it's published, by any path:
 # the admin buttons, approve, bulk publish, the lifecycle worker, the importer. After that the slug never changes by
 # itself, so a recruitment or a test keeps one URL for its whole life. An admin can still change it on purpose: the
-# old one is kept in previous_slugs and redirects to the new one (find_by_previous_slug).
+# old one is kept in previous_slugs and redirects to the new one (find_by_previous_slug). So is the temporary one:
+# a preview tab, an admin page or a stage form opened before the first publish still finds the record afterwards.
 #
 # The including model defines #published_for_slug? (when the record counts as published).
 module PublishableSlug
@@ -57,12 +58,13 @@ module PublishableSlug
     temporary_slug? && published_for_slug?
   end
 
-  # A temporary slug was never public, so only real URLs are kept for redirects
+  # Every URL the record had keeps working: changed ones redirect, and the temporary one (only ever seen by admins:
+  # the "View page" preview, open admin tabs) leads to the published record instead of a 404
   def remember_previous_slug
     return unless persisted? && will_save_change_to_slug?
 
     old_slug = slug_in_database
-    return if old_slug.blank? || old_slug.include?(TEMP_MARKER)
+    return if old_slug.blank?
 
     self.previous_slugs = (Array(previous_slugs) | [old_slug]) - [slug]
   end

@@ -63,6 +63,13 @@
     </div>
     <hr class="mb-3" />
 
+    <%# In the Android app (html.cp-native-app) the plans are bought through Google Play (Play's payments policy):
+        the app's billingMessage bridge, see the script below; never Razorpay %>
+    <p id="play-billing-status" class="fs-s mb-3" role="status" hidden></p>
+    <p id="play-billing-update" class="crayons-notice crayons-notice--info mb-3" hidden>
+      Update the CareerPolitics app from Google Play to subscribe in the app.
+    </p>
+
     <div class="flex gap-3 items-center fw-wrap">
       <button
         id="razorpay-pay-btn"
@@ -71,7 +78,10 @@
         data-confirm-url="<%= confirm_subscriptions_path %>"
         data-community-name="<%= j(community_name) %>"
         data-logo="<%= j(cp_logo) %>"
-        data-csrf-token="<%= form_authenticity_token %>">
+        data-csrf-token="<%= form_authenticity_token %>"
+        data-play-products="<%= CpSubscription::PLAY_PRODUCTS.invert.to_json %>"
+        data-play-account-id="<%= Payments::GooglePlay.account_id(current_user) %>"
+        data-done-url="<%= user_settings_path(:billing) %>">
         Pay &amp; Subscribe
       </button>
       <% unless current_user.cached_base_subscriber? %>
@@ -93,13 +103,99 @@
       <li>You can renew manually from Settings → Billing when your plan ends.</li>
       <li>Cancellation and refund requests can be made from Settings → Billing → Manage Subscription.</li>
     </ul>
-    <p class="fs-xs color-base-50 mb-0">
+    <p class="fs-xs color-base-50 mb-0" id="payment-provider-note">
       Payments processed securely by Razorpay. Supports UPI, Credit/Debit Cards, NetBanking, and Wallets.
     </p>
   </div>
 </div>
 
-<script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+<script>
+  // Inside the Android app: Google Play. The app answers on the 'ForemMobile' event, namespace 'billing':
+  // {action: 'prices', <product id>: '₹99.00', …}, then for a purchase 'activated' | 'pending' | 'cancelled' |
+  // 'error' (with message).
+  (function() {
+    var root = document.documentElement;
+    var btn = document.getElementById('razorpay-pay-btn');
+    if (!btn || !root.classList.contains('cp-native-app')) return;
+    window.cpPlayBilling = true; // the Razorpay script below stays out
+
+    var products = JSON.parse(btn.dataset.playProducts || '{}');
+    var bridge = window.AndroidBridge;
+    var status = document.getElementById('play-billing-status');
+    var note = document.getElementById('payment-provider-note');
+    if (note) note.textContent = 'Paid through Google Play with your Google account.';
+
+    if (!bridge || typeof bridge.billingMessage !== 'function') {
+      // An app version from before Play Billing
+      btn.style.display = 'none'; // crayons-btn sets its own display, which would win over [hidden]
+      document.getElementById('play-billing-update').hidden = false;
+      return;
+    }
+
+    var label = 'Subscribe with Google Play';
+    btn.textContent = label;
+
+    function send(message) { bridge.billingMessage(JSON.stringify(message)); }
+    function selectedPlan() {
+      var checked = document.querySelector('.plan-radio:checked');
+      return checked ? checked.value : 'monthly';
+    }
+    function showStatus(text) {
+      status.textContent = text;
+      status.hidden = !text;
+    }
+    function reset() {
+      btn.disabled = false;
+      btn.textContent = label;
+    }
+
+    document.addEventListener('ForemMobile', function(event) {
+      var message;
+      try { message = JSON.parse(event.detail); } catch (e) { return; }
+      if (!message || message.namespace !== 'billing') return;
+
+      switch (message.action) {
+        case 'prices':
+          document.querySelectorAll('.plan-radio').forEach(function(radio) {
+            var price = message[products[radio.value]];
+            if (!price) return;
+            radio.dataset.amount = price;
+            var amount = radio.closest('.plan-option').querySelector('.fs-3xl');
+            if (amount && amount.firstChild) amount.firstChild.textContent = price;
+            if (radio.checked) document.getElementById('summary-amount').textContent = price;
+          });
+          break;
+        case 'activated':
+          showStatus('CP++ is active. Taking you to your billing settings…');
+          window.location.href = btn.dataset.doneUrl;
+          break;
+        case 'pending':
+          reset();
+          showStatus('Payment pending: CP++ starts as soon as Google Play confirms the payment.');
+          break;
+        case 'cancelled':
+          reset();
+          showStatus('');
+          break;
+        case 'error':
+          reset();
+          showStatus(message.message || 'Something went wrong. Please try again.');
+          break;
+      }
+    });
+
+    btn.addEventListener('click', function(event) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      btn.disabled = true;
+      btn.textContent = 'Opening Google Play…';
+      showStatus('');
+      send({ action: 'purchase', product_id: products[selectedPlan()], account_id: btn.dataset.playAccountId });
+    }, true);
+
+    send({ action: 'prices', product_ids: Object.keys(products).map(function(plan) { return products[plan]; }) });
+  })();
+</script>
 <script>
   (function() {
     var btn = document.getElementById('razorpay-pay-btn');
@@ -133,6 +229,12 @@
       var checked = document.querySelector('.plan-radio:checked');
       return checked ? checked.value : 'monthly';
     }
+
+    // In the app the plans are bought through Google Play (script above): no Razorpay at all
+    if (window.cpPlayBilling) return;
+    var checkout = document.createElement('script');
+    checkout.src = 'https://checkout.razorpay.com/v1/checkout.js';
+    document.head.appendChild(checkout);
 
     btn.addEventListener('click', function(e) {
       e.preventDefault();

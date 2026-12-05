@@ -107,7 +107,6 @@ pt:
         leaderboard: Ranking
         leaderboard_hint: Apenas primeiras tentativas.
         you: Você
-        recruitments: Recrutamentos para este exame
         faq: Perguntas
         start: Começar teste
         resume: "Continuar · tempo restante: %{time}"

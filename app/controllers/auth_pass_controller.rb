@@ -63,6 +63,8 @@ class AuthPassController < ApplicationController
     @token = generate_auth_token(user)
     target_origin = ERB::Util.json_escape((@target_origin || request.base_url).to_json)
 
+    # Exactly Forem's own apps ("ForemWebView/1"), which take a mobile API token from here. Not the CareerPolitics
+    # Android app ("ForemWebView/1 Android CareerPolitics"): it doesn't use one, so none is put into its pages.
     body = if request.user_agent == "ForemWebView/1"
              mobile_token = Authentication::AuthToken.encode_mobile_api(user)
              format(

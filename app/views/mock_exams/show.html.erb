@@ -165,17 +165,6 @@
       </section>
     <% end %>
 
-    <% if @related_jobs.any? %>
-      <section class="job-section">
-        <h2><%= t("views.mock_exams.show.recruitments") %></h2>
-        <div class="jobs-list">
-          <% @related_jobs.each do |job_post| %>
-            <%= render "job_posts/job_card", job_post: job_post, saved: @saved_job_ids.include?(job_post.id) %>
-          <% end %>
-        </div>
-      </section>
-    <% end %>
-
     <section class="job-section mock-faq">
       <h2><%= t("views.mock_exams.show.faq") %></h2>
       <% mock_exam_faq(template).each_with_index do |(question, answer), index| %>

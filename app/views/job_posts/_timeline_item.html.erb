@@ -6,7 +6,8 @@
     <% if entry[:current] %><span class="job-chip job-chip--new"><%= t("views.job_posts.show.timeline_current") %></span><% end %>
   </div>
   <div class="job-timeline__meta">
-    <%= job_post_stage_label(entry[:kind]) %> · <%= entry[:date] ? l(entry[:date], format: :long) : t("views.job_posts.show.date_tba") %>
+    <%# One date, or a period ("December 01, 2026 – December 31, 2026": applications, exams over several days) %>
+    <%= job_post_stage_label(entry[:kind]) %> · <%= entry[:dates_text] || t("views.job_posts.show.date_tba") %>
   </div>
   <%# The note is simple Markdown (job_post_note_html) %>
   <% if entry[:notes] %><div class="job-timeline__notes"><%= job_post_note_html(entry[:notes]) %></div><% end %>

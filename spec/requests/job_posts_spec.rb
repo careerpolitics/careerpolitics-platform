@@ -241,7 +241,7 @@ RSpec.describe "JobPosts", type: :request do
   end
 
   describe "integration with the rest of the site" do
-    it "shows the latest update, the timeline, the alerts box, practice tests and the share menu on the job page" do
+    it "shows the latest update, the timeline, the alerts box and the share menu on the job page, no practice tests" do
       tag = create(:tag, name: "upsc")
       job = create(:job_post, tag_list: %w[upsc], title: "UPSC Civil Services 2026")
       update = create(:job_post_update, job_post: job, kind: "admit_card", title: "Prelims admit card")
@@ -256,7 +256,7 @@ RSpec.describe "JobPosts", type: :request do
       expect(response.body).to include("#upsc")
       expect(response.body).to include("job-share-menu")
       expect(response.body).to include("wa.me")
-      expect(response.body).to include(mock_exam.title)
+      expect(response.body).not_to include(mock_exam.title)
     end
 
     it "shows every stage, with each note as simple Markdown" do

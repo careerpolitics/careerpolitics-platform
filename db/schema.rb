@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_12_04_100600) do
+ActiveRecord::Schema[8.0].define(version: 2026_12_05_140000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "ltree"
@@ -645,11 +645,13 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_04_100600) do
     t.string "currency", default: "INR", null: false
     t.string "method_type"
     t.datetime "paid_at"
+    t.string "play_order_id"
     t.string "razorpay_payment_id"
     t.integer "status", default: 0, null: false
     t.datetime "updated_at", null: false
     t.bigint "user_id"
     t.index ["cp_subscription_id"], name: "index_cp_payments_on_cp_subscription_id"
+    t.index ["play_order_id"], name: "index_cp_payments_on_play_order_id", unique: true, where: "(play_order_id IS NOT NULL)"
     t.index ["razorpay_payment_id"], name: "index_cp_payments_on_razorpay_payment_id", unique: true, where: "(razorpay_payment_id IS NOT NULL)"
     t.index ["status"], name: "index_cp_payments_on_status"
     t.index ["user_id"], name: "index_cp_payments_on_user_id"
@@ -663,6 +665,8 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_04_100600) do
     t.datetime "current_period_end"
     t.datetime "current_period_start"
     t.string "plan_type"
+    t.string "play_product_id"
+    t.string "play_purchase_token"
     t.string "provider", default: "razorpay", null: false
     t.string "razorpay_customer_id"
     t.string "razorpay_order_id"
@@ -673,6 +677,7 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_04_100600) do
     t.datetime "trial_ends_at"
     t.datetime "updated_at", null: false
     t.bigint "user_id"
+    t.index ["play_purchase_token"], name: "index_cp_subscriptions_on_play_purchase_token", unique: true, where: "(play_purchase_token IS NOT NULL)"
     t.index ["razorpay_order_id"], name: "index_cp_subscriptions_on_razorpay_order_id", unique: true, where: "(razorpay_order_id IS NOT NULL)"
     t.index ["razorpay_subscription_id"], name: "index_cp_subscriptions_on_razorpay_subscription_id", unique: true, where: "(razorpay_subscription_id IS NOT NULL)"
     t.index ["status"], name: "index_cp_subscriptions_on_status"
@@ -1214,6 +1219,7 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_04_100600) do
     t.text "notes"
     t.string "pdf_mirror"
     t.integer "position", default: 0, null: false
+    t.date "starts_on"
     t.string "title"
     t.datetime "updated_at", null: false
     t.string "url"
@@ -1225,9 +1231,7 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_04_100600) do
     t.integer "age_min"
     t.string "application_fee"
     t.string "apply_url"
-    t.boolean "approved", default: false, null: false
     t.string "cached_tag_list"
-    t.string "category"
     t.string "color"
     t.datetime "created_at", null: false
     t.datetime "deadline_at"
@@ -1248,7 +1252,6 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_04_100600) do
     t.integer "position", default: 0, null: false
     t.string "post_type"
     t.text "previous_slugs", default: [], null: false, array: true
-    t.boolean "published", default: false
     t.datetime "published_at"
     t.text "qualification"
     t.string "qualification_levels", default: [], null: false, array: true
@@ -1267,18 +1270,13 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_04_100600) do
     t.datetime "updated_at", null: false
     t.bigint "user_id"
     t.integer "vacancies"
-    t.index ["approved"], name: "index_job_posts_on_approved"
-    t.index ["category"], name: "index_job_posts_on_category"
     t.index ["deadline_at"], name: "index_job_posts_on_deadline_at"
     t.index ["employment_type"], name: "index_job_posts_on_employment_type"
     t.index ["expires_at"], name: "index_job_posts_on_expires_at"
     t.index ["featured"], name: "index_job_posts_on_featured"
-    t.index ["featured", "published", "approved", "position", "published_at", "created_at"], name: "index_job_posts_on_featured_query", where: "((published = true) AND (approved = true) AND (featured = true))"
     t.index ["position"], name: "index_job_posts_on_position"
     t.index ["post_type"], name: "index_job_posts_on_post_type"
     t.index ["previous_slugs"], name: "index_job_posts_on_previous_slugs", using: :gin
-    t.index ["published"], name: "index_job_posts_on_published"
-    t.index ["published", "approved", "post_type", "position", "published_at", "created_at"], name: "index_job_posts_on_available_query", where: "((published = true) AND (approved = true))"
     t.index ["published_at"], name: "index_job_posts_on_published_at"
     t.index ["qualification_levels"], name: "index_job_posts_on_qualification_levels", using: :gin
     t.index ["slug"], name: "index_job_posts_on_slug", unique: true
@@ -1475,7 +1473,6 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_04_100600) do
     t.text "description"
     t.integer "difficulty_level", default: 3, null: false
     t.integer "duration_minutes", null: false
-    t.integer "exam_category", default: 0, null: false
     t.boolean "has_calculator", default: false
     t.boolean "has_scratchpad", default: true
     t.decimal "marks_per_correct", precision: 4, scale: 2, default: "2.0"
@@ -2561,8 +2558,6 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_04_100600) do
     t.boolean "mobile_comment_notifications", default: true, null: false
     t.boolean "mobile_follower_notifications", default: true, null: false
     t.boolean "mobile_followed_post_notifications", default: false, null: false
-    t.integer "mobile_job_alert_mode", default: 1, null: false
-    t.boolean "mobile_job_deadline_reminders", default: true, null: false
     t.boolean "mobile_job_notifications", default: false, null: false
     t.boolean "mobile_mention_notifications", default: true, null: false
     t.boolean "mobile_milestone_notifications", default: true, null: false

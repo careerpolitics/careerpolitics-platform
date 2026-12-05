@@ -14,6 +14,7 @@ module Rack
       \A(?:/locale/[^/]+)?/api/(?:v\d+/)?
       (?:(?:articles|users|concepts)/(?:semantic_)?search|related_articles)(?:\.json)?\z
     }x
+    APP_API_PATH_REGEX = %r{\A(?:/locale/[^/]+)?/api/app/}
     API_USERS_PATH_REGEX = %r{\A(?:/locale/[^/]+)?/api/(?:v\d+/)?users(?:/|\.[^/.?]+|\z)}
     SEARCH_PATH_REGEX = %r{\A(?:/locale/[^/]+)?/search(?:/|\.[^/.?]+|\z)}
     SEARCH_PAGE_PATH_REGEX = %r{\A(?:/locale/[^/]+)?/search(?:\.[^/.?]+)?\z}
@@ -64,6 +65,12 @@ module Rack
 
       def api_write?
         (put? || patch? || post? || delete?) && normalized_path.match?(API_PATH_REGEX)
+      end
+
+      # The Android app's native lists (Api::App::*): the same lists as the web pages, which these API limits don't
+      # apply to. Mobile networks share IPs, so the generic API limits (25 a minute signed out) would fail them.
+      def app_api_read?
+        (get? || head?) && normalized_path.match?(APP_API_PATH_REGEX)
       end
 
       def api_users_read?
@@ -123,31 +130,41 @@ module Rack
     end
 
     throttle("api_throttle", limit: 2, period: 1) do |request|
-      api_endpoint = request.path.starts_with?("/api/")
+      api_endpoint = request.path.starts_with?("/api/") && !request.app_api_read?
       if api_endpoint && request.get? && !user_signed_in?(request)
         request.track_and_return_ip
       end
     end
 
     throttle("api_throttle_signed_in", limit: 4, period: 1) do |request|
-      api_endpoint = request.path.starts_with?("/api/")
+      api_endpoint = request.path.starts_with?("/api/") && !request.app_api_read?
       if api_endpoint && request.get? && user_signed_in?(request) && !admin_api_key?(request)
         request.track_and_return_ip
       end
     end
 
     throttle("api_throttle_per_minute", limit: 25, period: 1.minute) do |request|
-      api_endpoint = request.path.starts_with?("/api/")
+      api_endpoint = request.path.starts_with?("/api/") && !request.app_api_read?
       if api_endpoint && request.get? && !user_signed_in?(request)
         request.track_and_return_ip
       end
     end
 
     throttle("api_throttle_signed_in_per_minute", limit: 40, period: 1.minute) do |request|
-      api_endpoint = request.path.starts_with?("/api/")
+      api_endpoint = request.path.starts_with?("/api/") && !request.app_api_read?
       if api_endpoint && request.get? && user_signed_in?(request) && !admin_api_key?(request)
         request.track_and_return_ip
       end
+    end
+
+    # The app's lists: a page of 20 per request, so scrolling and filtering are a few requests a minute per person;
+    # roomy enough for a shared mobile IP, still a cap on scraping
+    throttle("app_api_throttle", limit: 10, period: 1) do |request|
+      request.track_and_return_ip if request.app_api_read?
+    end
+
+    throttle("app_api_throttle_per_minute", limit: 180, period: 1.minute) do |request|
+      request.track_and_return_ip if request.app_api_read?
     end
 
     throttle("api_key_throttle", limit: 4, period: 1) do |request|

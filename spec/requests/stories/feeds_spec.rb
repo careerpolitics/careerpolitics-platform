@@ -309,11 +309,7 @@ RSpec.describe "Stories::Feeds" do
       let(:user) { create(:user) }
 
       it "returns signed in feed" do
-        payload = {
-          user_id: user.id,
-          exp: 5.minutes.from_now.to_i # Token expires in 5 minutes
-        }
-        token = JWT.encode(payload, Rails.application.secret_key_base)
+        token = Authentication::AuthToken.encode_mobile_api(user)
         get stories_feed_path, headers: { "Authorization" => "Bearer #{token}" }
 
         expect(response_article).to include(
@@ -329,11 +325,7 @@ RSpec.describe "Stories::Feeds" do
       end
 
       it "does not set cache control headers for edge caching" do
-        payload = {
-          user_id: user.id,
-          exp: 5.minutes.from_now.to_i # Token expires in 5 minutes
-        }
-        token = JWT.encode(payload, Rails.application.secret_key_base)
+        token = Authentication::AuthToken.encode_mobile_api(user)
         get stories_feed_path, headers: { "Authorization" => "Bearer #{token}" }
 
         # Should not have the specific edge caching headers we set for signed out users

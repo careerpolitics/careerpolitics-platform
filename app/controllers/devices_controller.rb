@@ -8,8 +8,12 @@ class DevicesController < ApplicationController
   before_action :authenticate_user!, except: %i[unregister_fcm_token]
   skip_before_action :verify_private_forem, only: %i[unregister_fcm_token]
 
-  # Skip CSRF for API endpoints (mobile apps)
-  skip_before_action :verify_authenticity_token, only: %i[create destroy fcm_token unregister_fcm_token]
+  # create / destroy come from the site's own script (ForemMobile, with the CSRF token). fcm_token and
+  # unregister_fcm_token come from the Android app's own code, which has no CSRF token: fcm_token is refused when a
+  # browser says it comes from another site (see require_same_site_or_app), so no other site can tie someone's
+  # account to its own push token.
+  skip_before_action :verify_authenticity_token, only: %i[fcm_token unregister_fcm_token]
+  before_action :require_same_site_or_app, only: %i[fcm_token]
 
   rescue_from ActiveRecord::ActiveRecordError, ArgumentError do |exc|
     Rails.logger.error "DevicesController Error: #{exc.class.name}: #{exc.message}"
@@ -26,10 +30,10 @@ class DevicesController < ApplicationController
                     status: :bad_request
     end
 
-    consumer_app = ConsumerApp.find_or_create_by(
-      app_bundle: params[:app_bundle],
-      platform: params[:platform],
-      )
+    consumer_app = known_consumer_app(params[:app_bundle], params[:platform])
+    unless consumer_app
+      return render json: { error: "Unknown app", status: :unprocessable_entity }, status: :unprocessable_entity
+    end
 
     device = register_device(consumer_app: consumer_app, platform: params[:platform], token: params[:token])
 
@@ -76,10 +80,8 @@ class DevicesController < ApplicationController
                else "Android"
                end
 
-    consumer_app = ConsumerApp.find_or_create_by(
-      app_bundle: app_bundle,
-      platform: platform
-    )
+    consumer_app = known_consumer_app(app_bundle, platform)
+    return render json: { error: "Unknown app" }, status: :unprocessable_entity unless consumer_app
 
     device = register_device(consumer_app: consumer_app, platform: platform, token: params[:fcm_token])
 
@@ -114,6 +116,33 @@ class DevicesController < ApplicationController
 
   private
 
+  # Apps whose row may be created on first use (the rows are normally made by rake consumer_apps:*); any other
+  # app must already exist (admin), so a signed-in user can't add apps
+  SELF_REGISTERING_APPS = [
+    [ConsumerApp::CAREERPOLITICS_ANDROID_BUNDLE, Device::ANDROID],
+    [ConsumerApp::FOREM_BUNDLE, Device::ANDROID],
+    [ConsumerApp::FOREM_BUNDLE, Device::IOS],
+  ].freeze
+
+  def known_consumer_app(app_bundle, platform)
+    platform_key = ConsumerApp.platforms.find { |key, value| [key, value.downcase].include?(platform.to_s.downcase) }&.first
+    return if app_bundle.blank? || platform_key.nil?
+
+    ConsumerApp.find_by(app_bundle: app_bundle, platform: platform_key) ||
+      (if SELF_REGISTERING_APPS.include?([app_bundle, ConsumerApp.platforms[platform_key]])
+         ConsumerApp.find_or_create_by(app_bundle: app_bundle, platform: platform_key)
+       end)
+  end
+
+  # The Android app's own requests (OkHttp) carry no Origin; a browser always sends Origin (and Sec-Fetch-Site) with a
+  # cross-site POST. New app versions also send X-CareerPolitics-App (AppOnlyRequest); it can become required once the
+  # versions without it are gone.
+  def require_same_site_or_app
+    origin = request.origin
+    cross_site = (origin.present? && origin != URL.url.chomp("/")) || request.headers["Sec-Fetch-Site"] == "cross-site"
+    render json: { error: "Not allowed" }, status: :forbidden if cross_site
+  end
+
   # One row per installed app (token), not per user: a user can have several devices, and a
   # token registered again under another account moves to that account instead of also
   # notifying the previous one.
@@ -134,9 +163,10 @@ class DevicesController < ApplicationController
     device
   end
 
+  # Only the signed-in user's own devices (the :id in the URL is the user id the site's script sends; it isn't trusted)
   def unauthenticated_params
     {
-      user_id: params[:id],
+      user_id: current_user.id,
       platform: params[:platform],
       token: params[:token],
       consumer_app: ConsumerApp.find_by(app_bundle: params[:app_bundle], platform: params[:platform]),

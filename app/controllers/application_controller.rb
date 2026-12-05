@@ -449,7 +449,7 @@ class ApplicationController < ActionController::Base
 
     payload = decode_auth_token(token)
     return unless payload && payload["user_id"]
-    return if payload["purpose"] == Authentication::AuthToken::AUTH_PASS_PURPOSE
+    return unless Authentication::AuthToken.mobile_api?(payload)
 
     user = User.find_by(id: payload["user_id"])
     return unless user && Authentication::AuthToken.valid_for_user?(payload, user)

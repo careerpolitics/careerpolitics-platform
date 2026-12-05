@@ -1,5 +1,14 @@
 describe('Runtime Banner Deep Linking', () => {
-  const runtimeStub = {
+  const androidChrome = {
+    onBeforeLoad: (win) => {
+      Object.defineProperty(win.navigator, 'userAgent', {
+        value:
+          'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36',
+      });
+      Object.defineProperty(win.navigator, 'platform', { value: 'Linux armv8l' });
+    },
+  };
+  const iPhoneSafari = {
     onBeforeLoad: (win) => {
       Object.defineProperty(win.navigator, 'userAgent', {
         value:
@@ -8,25 +17,29 @@ describe('Runtime Banner Deep Linking', () => {
       Object.defineProperty(win.navigator, 'platform', { value: 'iPhone' });
     },
   };
+
   beforeEach(() => {
     cy.testSetup();
-    cy.visit(`/`, runtimeStub);
   });
 
-  it('should include the correct deep_link param in the banner link', () => {
-    // When visiting the root path the banner should deep link into it
+  it('opens the current page in the CareerPolitics Android app', () => {
+    cy.visit('/', androidChrome);
     cy.get('.runtime-banner > a')
       .should('have.attr', 'href')
-      .and('contains', `deep_link%3D%2F`);
-    // NOTE: %3D%2F -> '=/' (URL Encoded)
+      .and('contains', 'package=com.murari.careerpolitics')
+      .and('contains', 'scheme=https')
+      .and('contains', 'id%3Dcom.murari.careerpolitics'); // the Play Store fallback
 
-    // When visiting `/tags` the banner should deep link into `/tags`
-    cy.visit('/tags', runtimeStub).then(() => {
+    cy.visit('/tags', androidChrome).then(() => {
       cy.get('.runtime-banner > a')
         .should('have.attr', 'href')
-        .and('contains', `deep_link%3D%2Ftags`);
-      // NOTE: %3D%2Ftags -> '=/tags' (URL Encoded)
+        .and('match', /^intent:\/\/[^/]+\/tags#Intent;/);
     });
+  });
+
+  it('is not shown on iOS (there is no iOS app)', () => {
+    cy.visit('/', iPhoneSafari);
+    cy.get('.runtime-banner').should('not.exist');
   });
 
   it('should show a loading spinner and then the fallback page', () => {

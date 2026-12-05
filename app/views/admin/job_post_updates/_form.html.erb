@@ -21,6 +21,14 @@
       <%= form.date_field :event_date, class: "crayons-textfield", disabled: tba, data: { stage_date: true } %>
     </div>
   </div>
+  <div class="crayons-field">
+    <%= form.label :starts_on, "From (optional, for a period)", class: "crayons-field__label" %>
+    <%= form.date_field :starts_on, class: "crayons-textfield", disabled: tba, data: { stage_starts_on: true } %>
+    <p class="crayons-field__description">
+      When the stage lasts several days: the day applications open (the date above is then the last date), or the
+      first day of the exams (the date above is the last day). The page shows "from – to". Leave empty for one day.
+    </p>
+  </div>
   <label class="crayons-field crayons-field--checkbox">
     <%= check_box_tag "job_post_update[date_to_be_announced]", "1", tba, class: "crayons-checkbox", data: { stage_tba: true } %>
     <span>Date to be announced <span class="color-secondary fs-s">(an exam, admit card or interview without a date keeps the post open until the date is set)</span></span>
@@ -89,6 +97,10 @@
       label.textContent = labels[kind.value] || labels.other;
       announce.checked = announced.indexOf(kind.value) !== -1;
     });
-    tba.addEventListener('change', function () { date.disabled = tba.checked; });
+    var startsOn = form.querySelector('[data-stage-starts-on]');
+    tba.addEventListener('change', function () {
+      date.disabled = tba.checked;
+      startsOn.disabled = tba.checked;
+    });
   })();
 </script>

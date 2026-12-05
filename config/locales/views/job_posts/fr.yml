@@ -141,7 +141,6 @@ fr:
         source: "Source : %{name}"
         related_jobs: Emplois similaires
         timeline: Chronologie
-        timeline_notice: Avis publié
         timeline_current: Dernière étape
         latest_update: "Dernière mise à jour · %{date}"
         date_tba: Date à annoncer
@@ -152,7 +151,6 @@ fr:
         closed_follow_hint: "Suivez #%{tag} pour être informé du prochain recrutement."
         closed_save_hint: Enregistrez-la pour la garder dans votre liste de lecture.
         view: Voir
-        practice: S'entraîner pour cet examen
         share_copy: Copier le lien
         share_copied: Copié dans le presse-papiers
         share_x: Partager sur X
@@ -160,7 +158,6 @@ fr:
         share_whatsapp: Partager sur WhatsApp
         share_facebook: Partager sur Facebook
         share_via: Partager via…
-        mock_questions: "%{count} questions"
         share: Partager
         link_copied: Lien copié
         not_published_notice: Cette offre n'est pas encore publique (%{status}).

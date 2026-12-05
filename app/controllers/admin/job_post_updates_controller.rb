@@ -53,11 +53,14 @@ module Admin
         "who turned job alerts on."
     end
 
-    # "Date to be announced" clears the date (an exam or admit card stage then keeps the post open)
+    # "Date to be announced" clears the dates (an exam or admit card stage then keeps the post open)
     def update_params
-      permitted = params.require(:job_post_update).permit(:kind, :title, :event_date, :url, :notes, :pdf_mirror,
+      permitted = params.require(:job_post_update).permit(:kind, :title, :starts_on, :event_date, :url, :notes, :pdf_mirror,
                                                           :remove_pdf_mirror, :announce)
-      permitted[:event_date] = nil if params.dig(:job_post_update, :date_to_be_announced) == "1"
+      if params.dig(:job_post_update, :date_to_be_announced) == "1"
+        permitted[:event_date] = nil
+        permitted[:starts_on] = nil
+      end
       permitted
     end
   end

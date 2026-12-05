@@ -278,7 +278,10 @@ var I18n = window.I18n = {
 I18n.defaultLocale = 'en';
 I18n.locale = document.body.dataset.locale;
 I18n.translations = JSON.parse(document.getElementById('i18n-translations').dataset.translations);
-const isForemWebview = navigator.userAgent === 'ForemWebView/1';
+// Native apps (any ForemWebView user agent, e.g. "ForemWebView/1 Android CareerPolitics"): no InstantClick, every link
+// is a real page load. The Android app's offline fallback (saved copy, offline page) and page events only see real
+// loads; an exact "ForemWebView/1" check never matched it.
+const isForemWebview = /ForemWebView/i.test(navigator.userAgent);
 
 var instantClick
   , InstantClick = window.InstantClick = window.instantClick = instantClick = function(document, location, $userAgent) {

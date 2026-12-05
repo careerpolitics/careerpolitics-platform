@@ -4,7 +4,7 @@ import { generateMainImage } from '../actions';
 import { validateFileInputs } from '../../packs/validateFileInputs';
 import { addSnackbarItem } from '../../Snackbar';
 import { ClipboardButton } from './ClipboardButton';
-import { copyToClipboard, isNativeIOS } from '@utilities/runtime';
+import { copyToClipboard, isNativeIOS, isNativeAndroid } from '@utilities/runtime';
 import { ButtonNew as Button, Spinner, Icon } from '@crayons';
 import ImageIcon from '@images/image.svg';
 import CancelIcon from '@images/x.svg';
@@ -361,8 +361,12 @@ export const ImageUploader = ({
   // When the component is rendered in an environment that supports a native
   // image picker for image upload we want to add the aria-label attr and the
   // onClick event to the UI button. This event will kick off the native UX.
-  // The props are unwrapped (using spread operator) in the button below
-  const useNativeUpload = isNativeIOS('imageUpload');
+  // The props are unwrapped (using spread operator) in the button below.
+  // The CareerPolitics Android app too (imageUploadMessage): it scales and rotates the photo before uploading. Its
+  // picker needs the ForemMobile bridge (mobile pack); without it, the file input.
+  const useNativeUpload =
+    isNativeIOS('imageUpload') ||
+    (isNativeAndroid('imageUploadMessage') && Boolean(window.ForemMobile));
 
   return (
     <Fragment>

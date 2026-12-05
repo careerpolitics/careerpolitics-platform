@@ -52,7 +52,7 @@ module PushNotifications
         elsif update && previous_date
           details << I18n.t("was_date", scope: i18n_scope, date: long_date(previous_date))
         elsif update&.event_date
-          details << long_date(update.event_date)
+          details << update.dates_text
         elsif !update && job_post.online_form? && job_post.deadline_at
           details << I18n.t("last_date", scope: i18n_scope, date: long_date(job_post.deadline_at.to_date))
         end

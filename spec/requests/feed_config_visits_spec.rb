@@ -186,7 +186,7 @@ RSpec.describe "Feed config visibility visits" do
   it "supports bearer-token authentication" do
     token
     sign_out user
-    jwt = JWT.encode({ "user_id" => user.id }, Rails.application.secret_key_base, "HS256")
+    jwt = Authentication::AuthToken.encode_mobile_api(user)
     post feed_config_visits_path, params: params, headers: { "Authorization" => "Bearer #{jwt}" }
     expect(response).to have_http_status(:ok)
     expect(config.reload.feed_repeat_visits_count).to eq(1)
@@ -207,7 +207,7 @@ RSpec.describe "Feed config visibility visits" do
     it "authenticates a bearer request before checking its missing CSRF token" do
       token
       sign_out user
-      jwt = JWT.encode({ "user_id" => user.id }, Rails.application.secret_key_base, "HS256")
+      jwt = Authentication::AuthToken.encode_mobile_api(user)
       post feed_config_visits_path, params: params, headers: { "Authorization" => "Bearer #{jwt}" }
       expect(response).to have_http_status(:ok)
       expect(config.reload.feed_repeat_visits_count).to eq(1)

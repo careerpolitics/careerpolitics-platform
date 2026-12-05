@@ -3,7 +3,10 @@
     <h1 class="crayons-title mb-0">Jobs</h1>
     <p class="color-secondary">Create, review and manage job posts. Posts close automatically the day after their last date.</p>
   </div>
-  <%= link_to "New job post", new_admin_job_post_path, class: "crayons-btn" %>
+  <div class="flex gap-2">
+    <%= link_to "Import CSV", import_admin_job_posts_path, class: "crayons-btn crayons-btn--secondary" %>
+    <%= link_to "New job post", new_admin_job_post_path, class: "crayons-btn" %>
+  </div>
 </header>
 
 <nav class="crayons-tabs mb-4" aria-label="Status">

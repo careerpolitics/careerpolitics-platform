@@ -26,11 +26,20 @@ RSpec.describe "Token authentication security" do
       expect(response.body).to eq("1")
     end
 
-    it "continues to accept legacy pre-deploy mobile Bearer tokens when user has not signed out" do
+    it "rejects legacy unpurposed Bearer tokens (made before 2026-11-20, expired since)" do
       get "/notifications/counts", headers: { "Authorization" => "Bearer #{legacy_mobile_token}" }
 
       expect(response).to have_http_status(:ok)
-      expect(response.body).to eq("1")
+      expect(response.body).to eq("0")
+    end
+
+    it "rejects other JWTs signed with secret_key_base" do
+      other_token = JWT.encode({ user_id: user.id, purpose: "something_else", exp: 1.hour.from_now.to_i },
+                               Rails.application.secret_key_base, "HS256")
+
+      get "/notifications/counts", headers: { "Authorization" => "Bearer #{other_token}" }
+
+      expect(response.body).to eq("0")
     end
 
     it "rejects an auth_pass token sent as a Bearer API token" do

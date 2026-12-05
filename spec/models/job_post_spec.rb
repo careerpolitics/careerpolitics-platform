@@ -257,6 +257,28 @@ RSpec.describe JobPost, type: :model do
       expect(job.slug).to eq("ssc-gd-2027-b")
     end
 
+    it "keeps the temporary URL, so links opened before the first publish still find the post" do
+      job = create(:job_post, :pending, title: "SSC CGL 2026", slug: nil)
+      temporary = job.slug
+
+      job.update!(status: "published")
+
+      expect(job.previous_slugs).to eq([temporary])
+      expect(described_class.find_by_previous_slug(temporary)).to eq(job)
+      expect(described_class.find_by_param!(temporary)).to eq(job)
+    end
+
+    it "builds links from the saved URL while an unsaved one is pending (a publish that failed validation)" do
+      job = create(:job_post, :pending, title: "SSC CGL 2026", slug: nil)
+      temporary = job.slug
+
+      job.assign_attributes(status: "published", title: "")
+      expect(job).not_to be_valid # the final slug was assigned before validating
+
+      expect(job.slug).not_to eq(temporary)
+      expect(job.to_param).to eq(temporary)
+    end
+
     it "keeps the old URL when an admin changes it on purpose (it redirects)" do
       job = create(:job_post, slug: "ssc-cgl-2026-k3f")
 
@@ -324,18 +346,6 @@ RSpec.describe JobPost, type: :model do
       create(:job_post, :pending, tag_list: %w[bpsc])
 
       expect(job.related_jobs).to eq([two_tags, one_tag])
-    end
-  end
-
-  describe "#related_mock_exams" do
-    it "returns published mock tests sharing any tag" do
-      bpsc = create(:tag, name: "bpsc")
-      ssc = create(:tag, name: "ssc")
-      job = create(:job_post, tag_list: %w[bpsc])
-      test = create(:mock_exam_template, tag: bpsc)
-      create(:mock_exam_template, tag: ssc)
-
-      expect(job.related_mock_exams).to contain_exactly(test)
     end
   end
 

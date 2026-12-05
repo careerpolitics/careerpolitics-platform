@@ -38,12 +38,15 @@ class JobPostUpdate < ApplicationRecord
   validates :kind, inclusion: { in: KINDS }
   validates :url, format: { with: %r{\Ahttps?://\S+\z} }, allow_blank: true
   validates :title, length: { maximum: 200 }
+  validate :starts_before_its_date
 
-  # Undated stages ("date to be announced") last
-  scope :timeline, -> { order(Arel.sql("event_date IS NULL, event_date"), :position, :id) }
+  # In the order things happen: by the first day (a period's start), undated stages ("date to be announced") last
+  scope :timeline, -> { order(Arel.sql("COALESCE(starts_on, event_date) IS NULL, COALESCE(starts_on, event_date)"), :position, :id) }
 
+  # A one-day "period" is just its date
+  before_validation { self.starts_on = nil if starts_on.present? && starts_on == event_date }
   # A new stage, or a new date, makes the stage the post's current one; a text-only edit doesn't
-  before_save :mark_current, if: -> { new_record? || will_save_change_to_event_date? }
+  before_save :mark_current, if: -> { new_record? || will_save_change_to_event_date? || will_save_change_to_starts_on? }
   before_create :keep_first_application_window
   after_commit :recalculate_job_post, on: %i[create update destroy]
   after_commit :announce_to_followers, on: %i[create update], if: :announce
@@ -54,6 +57,24 @@ class JobPostUpdate < ApplicationRecord
 
   def display_title
     title.presence || I18n.t("views.job_posts.stages.#{kind}", default: kind.humanize)
+  end
+
+  # event_date is the stage's day, or the last day of a period (an online form's last date, an exam's last day);
+  # starts_on, when set, the first day (applications open, the exam starts)
+  def first_day
+    starts_on || event_date
+  end
+
+  def period?
+    starts_on.present? && event_date.present?
+  end
+
+  # "December 01, 2026", or "December 01, 2026 – December 31, 2026" for a period; nil when the date is to be announced
+  def dates_text(format: :long)
+    return unless event_date
+    return I18n.l(event_date, format: format) unless period?
+
+    "#{I18n.l(starts_on, format: format)} – #{I18n.l(event_date, format: format)}"
   end
 
   # Until when this stage keeps the post current: an online form until the day after its last date; anything
@@ -78,6 +99,13 @@ class JobPostUpdate < ApplicationRecord
   end
 
   private
+
+  def starts_before_its_date
+    return if starts_on.blank?
+    return errors.add(:starts_on, "needs the stage's date (its last day) as well") if event_date.blank?
+
+    errors.add(:starts_on, "must be before the stage's date (its last day)") if starts_on > event_date
+  end
 
   # (A stage created with its own current_since keeps it: see #keep_first_application_window)
   def mark_current

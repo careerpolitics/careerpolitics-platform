@@ -577,22 +577,6 @@ html.cp-native-app .job-actions {
   }
 }
 
-.job-practice {
-  display: grid;
-  gap: var(--su-2);
-
-  a {
-    display: flex;
-    justify-content: space-between;
-    gap: var(--su-2);
-    padding: var(--su-3);
-    font-weight: var(--fw-medium);
-    color: var(--base-100);
-  }
-
-  small { color: var(--base-60); font-weight: var(--fw-normal); white-space: nowrap; }
-}
-
 .reading-list-jobs {
   max-width: 1280px;
   margin: var(--su-4) auto 0;

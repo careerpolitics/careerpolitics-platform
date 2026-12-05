@@ -34,27 +34,17 @@ module Subscriptions
       CpSubscription.transaction do
         subscription.lock!
         if subscription.pending?
-          activate(subscription)
+          Subscriptions::StartPeriod.activate!(subscription)
           activated = true
         end
         record_payment(subscription)
       end
-      grant_access(subscription.user) if activated
+      Subscriptions::StartPeriod.grant_access(subscription.user) if activated
 
       Result.new(status: activated ? :activated : :already_active, subscription: subscription)
     end
 
     private
-
-    def activate(subscription)
-      user = subscription.user
-      now = Time.current
-      user.cp_subscriptions.trial.update_all(status: :expired, cancelled_at: now) # rubocop:disable Rails/SkipsModelValidations
-      # A renewal bought before the current period ends starts when it ends
-      starts = [now, user.cp_subscriptions.active.where.not(id: subscription.id).maximum(:current_period_end)].compact.max
-      subscription.update!(status: :active, current_period_start: starts,
-                           current_period_end: starts + CpSubscription.plan_length(subscription.plan_type))
-    end
 
     def record_payment(subscription)
       return if @payment_id.blank?
@@ -68,14 +58,6 @@ module Subscriptions
       payment.paid_at ||= Time.current
       payment.method_type = @method_type if @method_type.present?
       payment.save!
-    end
-
-    def grant_access(user)
-      user.add_role("base_subscriber") unless user.base_subscriber?
-      user.update(current_subscriber_status: :paying_subscription)
-      user.touch
-      user.profile&.touch
-      NotifyMailer.with(user: user).base_subscriber_role_email.deliver_later
     end
 
     # Orders created before pending subscriptions existed: read the order from Razorpay (plan and user in its notes,

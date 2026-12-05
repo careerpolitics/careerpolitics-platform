@@ -87,15 +87,6 @@ RSpec.describe MockExamTemplate, type: :model do
 
       expect(create(:mock_exam_template, tag: tag).tag_names).to eq(%w[ssc])
     end
-
-    it "links the open recruitments sharing any of its tags" do
-      %w[bpsc psc ssc].each { |name| create(:tag, name: name) }
-      t = create(:mock_exam_template, tag_list: %w[bpsc psc])
-      job = create(:job_post, tag_list: %w[psc])
-      create(:job_post, tag_list: %w[ssc])
-
-      expect(t.related_job_posts).to contain_exactly(job)
-    end
   end
 
   describe "#max_possible_score" do

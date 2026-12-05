@@ -178,5 +178,49 @@ html.cp-native-app {
     top: var(--cp-app-top-visible, 0px);
     height: calc(100vh - var(--cp-app-top-visible, 0px) - var(--cp-app-bottom-visible, 0px));
   }
+
+  // Touch like an app, not a web page: no double-tap-to-zoom wait on taps (pinch zoom stays), and only the app's
+  // own pull-to-refresh at the top (no rubber band or glow at the page's ends). Scrolling boxes inside the page
+  // keep their own overscroll-behavior.
+  touch-action: manipulation;
+  overscroll-behavior-y: none;
+
+  // No grey flash on whatever is tapped (articles.scss only did story links); pressed states show it instead
+  &,
+  * {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  // Long-pressing a button, tab or card doesn't select its text (links still open their menu)
+  button,
+  .crayons-btn,
+  .c-btn,
+  .c-cta,
+  .crayons-tabs__item,
+  .crayons-navigation__item,
+  .crayons-story,
+  .job-card {
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  // Pressed: buttons dim, cards darken a touch (the feed's stories, job and mock test cards)
+  button,
+  .crayons-btn,
+  .c-btn,
+  .c-cta {
+    &:active:not(:disabled) {
+      opacity: 0.7;
+    }
+  }
+
+  .crayons-story,
+  .job-card {
+    transition: background-color 0.1s ease;
+
+    &:active {
+      background-color: var(--base-10);
+    }
+  }
 }
 

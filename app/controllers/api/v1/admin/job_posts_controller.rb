@@ -20,27 +20,15 @@ module Api
           attributes = params.require(:job_post).permit(PERMITTED).to_h
           attributes["key_dates"] = Array(attributes["key_dates"]).map(&:to_h) if attributes.key?("key_dates")
           attributes["tag_list"] = parse_tag_list(attributes["tag_list"]) if attributes.key?("tag_list")
-          fingerprint = attributes.delete("source_fingerprint").presence || fingerprint_for(attributes)
 
-          job_post = JobPost.find_by(source_fingerprint: fingerprint)
-          created = job_post.nil?
-          job_post ||= JobPost.new(status: "pending", user: @user, source_fingerprint: fingerprint)
-          job_post.assign_attributes(attributes)
-          job_post.save!
+          result = JobPosts::Upsert.call(attributes, user: @user)
+          job_post = result.job_post
 
-          audit!(slug: created ? :job_post_imported : :job_post_import_updated,
-                 data: { job_post_id: job_post.id, fingerprint: fingerprint })
-          render json: { id: job_post.id, status: job_post.status, created: created, path: job_post.path,
+          audit!(slug: result.created ? :job_post_imported : :job_post_import_updated,
+                 data: { job_post_id: job_post.id, fingerprint: result.fingerprint })
+          render json: { id: job_post.id, status: job_post.status, created: result.created, path: job_post.path,
                          tags: job_post.tag_names },
-                 status: created ? :created : :ok
-        end
-
-        private
-
-        def fingerprint_for(attributes)
-          basis = attributes["source_url"].presence ||
-                  [attributes["title"], attributes["organization_name"], attributes["deadline_at"]].join("|")
-          Digest::SHA256.hexdigest(basis.to_s.downcase.squish)[0, 32]
+                 status: result.created ? :created : :ok
         end
       end
     end

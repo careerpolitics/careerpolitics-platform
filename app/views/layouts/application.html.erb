@@ -72,6 +72,8 @@
       <meta name="application-name" content="<%= Settings::General.app_domain %>">
       <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
       <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+      <%# Names the Android app (Google Play) as this site's app: ServiceWorkerController#manifest %>
+      <link rel="manifest" href="<%= URL.url("manifest") %>">
       <link rel="search" href="<%= URL.url("open-search.xml") %>" type="application/opensearchdescription+xml" title="<%= community_name %>" />
 
       <%# Machine-readable guidance for AI agents and other automated clients. %>

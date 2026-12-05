@@ -18,7 +18,7 @@
   <section class="job-latest" aria-labelledby="job-latest-title">
     <p class="job-latest__label"><%= t("views.job_posts.show.latest_update", date: l(since, format: :short)) %></p>
     <p class="job-latest__title" id="job-latest-title">
-      <%= current.display_title %>: <%= current.event_date ? l(current.event_date, format: :long) : t("views.job_posts.show.date_tba") %>
+      <%= current.display_title %>: <%= current.dates_text || t("views.job_posts.show.date_tba") %>
       <% if job_post.online_form? && current.kind == "online_form" && job_post.days_left&.positive? %>
         · <%= t("views.job_posts.show.days_left", count: job_post.days_left) %>
       <% end %>

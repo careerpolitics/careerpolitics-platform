@@ -107,7 +107,6 @@ fr:
         leaderboard: Classement
         leaderboard_hint: Premières tentatives uniquement.
         you: Vous
-        recruitments: Recrutements pour cet examen
         faq: Questions
         start: Commencer le test
         resume: "Reprendre · il reste %{time}"

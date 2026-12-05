@@ -75,4 +75,56 @@ RSpec.describe "Admin::JobPosts" do
     get "/jobs/bpsc-aedo-recruitment-2025"
     expect(response).to redirect_to("/jobs/bpsc-aedo-2025")
   end
+
+  it "keeps the form on the post's URL when publishing fails, and still finds it there afterwards" do
+    draft = create(:job_post, :pending, status: "draft", title: "SSC CGL 2026", slug: nil)
+    temporary = draft.slug
+
+    patch admin_job_post_path(draft), params: { commit_status: "published", job_post: { title: "" } }
+
+    expect(response).to have_http_status(:unprocessable_entity)
+    expect(response.body).to include(%(action="#{admin_job_post_path(temporary)}"))
+
+    patch admin_job_post_path(temporary), params: { commit_status: "published", job_post: { title: "SSC CGL 2026" } }
+
+    final = draft.reload.slug
+    expect(final).not_to eq(temporary)
+    expect(response).to redirect_to(edit_admin_job_post_path(final))
+    # A tab opened on the draft (its admin page or "View page") still works
+    get edit_admin_job_post_path(temporary)
+    expect(response).to have_http_status(:ok)
+    get "/jobs/#{temporary}"
+    expect(response).to redirect_to("/jobs/#{final}")
+  end
+
+  it "checks an uploaded CSV, then imports the good rows as pending jobs" do
+    csv = <<~CSV
+      title,organization_name,deadline_at
+      SSC CGL 2026,Staff Selection Commission,2026-12-31
+      ,No title,2026-12-31
+    CSV
+    file = Rack::Test::UploadedFile.new(StringIO.new(csv), "text/csv", original_filename: "jobs.csv")
+
+    expect { post import_admin_job_posts_path, params: { file: file } }.not_to change(JobPost, :count)
+    expect(response.body).to include("1 OK")
+    expect(response.body).to include("title is required")
+
+    token = response.body[/name="token" value="(\h+)"/, 1]
+    expect { post commit_import_admin_job_posts_path, params: { token: token } }.to change(JobPost, :count).by(1)
+    expect(JobPost.last).to have_attributes(title: "SSC CGL 2026", status: "pending")
+    expect(response).to redirect_to(admin_job_posts_path(status: "pending"))
+  end
+
+  it "asks to upload again when the checked file is gone" do
+    post commit_import_admin_job_posts_path, params: { token: "expired" }
+
+    expect(response).to redirect_to(import_admin_job_posts_path)
+  end
+
+  it "offers the CSV template" do
+    get import_template_admin_job_posts_path
+
+    expect(response.media_type).to eq("text/csv")
+    expect(response.body.lines.first).to start_with("title,organization_name")
+  end
 end
