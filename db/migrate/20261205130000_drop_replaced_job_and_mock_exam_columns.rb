@@ -7,11 +7,13 @@
 # still running during the deploy never sees a column disappear.
 class DropReplacedJobAndMockExamColumns < ActiveRecord::Migration[8.0]
   def change
-    remove_column :job_posts, :published, :boolean, default: false
-    remove_column :job_posts, :approved, :boolean, default: false, null: false
-    remove_column :job_posts, :category, :string
-    remove_column :mock_exam_templates, :exam_category, :integer, default: 0, null: false
-    remove_column :users_notification_settings, :mobile_job_alert_mode, :integer, default: 1, null: false
-    remove_column :users_notification_settings, :mobile_job_deadline_reminders, :boolean, default: true, null: false
+    safety_assured do
+      remove_column :job_posts, :published, :boolean, default: false
+      remove_column :job_posts, :approved, :boolean, default: false, null: false
+      remove_column :job_posts, :category, :string
+      remove_column :mock_exam_templates, :exam_category, :integer, default: 0, null: false
+      remove_column :users_notification_settings, :mobile_job_alert_mode, :integer, default: 1, null: false
+      remove_column :users_notification_settings, :mobile_job_deadline_reminders, :boolean, default: true, null: false
+    end
   end
 end
