@@ -107,7 +107,6 @@ en:
         leaderboard: Leaderboard
         leaderboard_hint: First attempts only.
         you: You
-        recruitments: Recruitments for this exam
         faq: Questions
         start: Start test
         resume: Resume · %{time} left

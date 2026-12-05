@@ -115,7 +115,43 @@ module Admin
       end
     end
 
+    # CSV import: upload and check (nothing saved); the checked file waits in the cache for "Import"
+    def import
+      return unless request.post?
+
+      csv_text = params[:file]&.read.to_s
+      @import = JobPosts::CsvImport.new(csv_text, user: current_user)
+      return if @import.error || @import.ok_rows.empty?
+
+      @import_token = SecureRandom.hex(12)
+      Rails.cache.write(import_cache_key(@import_token), csv_text, expires_in: 30.minutes)
+    end
+
+    def commit_import
+      csv_text = Rails.cache.read(import_cache_key(params[:token].to_s))
+      unless csv_text
+        redirect_to import_admin_job_posts_path, alert: "The checked file has expired. Upload it again."
+        return
+      end
+
+      import = JobPosts::CsvImport.new(csv_text, user: current_user)
+      created, updated = import.save!
+      Rails.cache.delete(import_cache_key(params[:token].to_s))
+      Audit::Logger.log(:internal, current_user, { action: "job_posts_csv_import", created: created, updated: updated })
+      redirect_to admin_job_posts_path(status: "pending"),
+                  notice: "Imported: #{created} new (pending review), #{updated} updated."
+    end
+
+    def import_template
+      send_data JobPosts::CsvImport.template_csv, filename: "job-posts.csv", type: "text/csv"
+    end
+
     private
+
+    # The checked file belongs to the admin who checked it
+    def import_cache_key(token)
+      "admin_job_posts_import:#{current_user.id}:#{token}"
+    end
 
     def find_job_post
       @job_post = JobPost.find_by_param!(params[:id])

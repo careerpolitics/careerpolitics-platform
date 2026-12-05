@@ -141,7 +141,6 @@ en:
         source: "Source: %{name}"
         related_jobs: Related jobs
         timeline: Timeline
-        timeline_notice: Notification published
         timeline_current: Latest
         latest_update: "Latest update · %{date}"
         date_tba: Date to be announced
@@ -152,7 +151,6 @@ en:
         closed_follow_hint: "Follow #%{tag} to hear about the next recruitment."
         closed_save_hint: Save it to keep it in your Reading List.
         view: View
-        practice: Practice for this exam
         share_copy: Copy link
         share_copied: Copied to clipboard
         share_x: Share to X
@@ -160,7 +158,6 @@ en:
         share_whatsapp: Share to WhatsApp
         share_facebook: Share to Facebook
         share_via: Share via…
-        mock_questions: "%{count} questions"
         share: Share
         link_copied: Link copied
         not_published_notice: This post isn't public yet (%{status}).

@@ -165,11 +165,7 @@ RSpec.describe "NotificationCounts" do
 
     context "when sign in is passed via token" do
       it "returns count for the token user (plain mode)" do
-        payload = {
-          user_id: user.id,
-          exp: 5.minutes.from_now.to_i
-        }
-        token = JWT.encode(payload, Rails.application.secret_key_base)
+        token = Authentication::AuthToken.encode_mobile_api(user)
 
         follow_instance = following_user.follow(user)
         Notification.send_new_follower_notification_without_delay(follow_instance)
@@ -179,11 +175,7 @@ RSpec.describe "NotificationCounts" do
       end
 
       it "returns detailed metadata for the token user (detailed mode)" do
-        payload = {
-          user_id: user.id,
-          exp: 5.minutes.from_now.to_i
-        }
-        token = JWT.encode(payload, Rails.application.secret_key_base)
+        token = Authentication::AuthToken.encode_mobile_api(user)
 
         new_notification = create(:notification, user: user, action: "New Follower", notified_at: 1.day.ago)
 

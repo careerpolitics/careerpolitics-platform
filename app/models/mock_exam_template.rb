@@ -6,8 +6,8 @@ class MockExamTemplate < ApplicationRecord
   include PublishableSlug
   include PurgesTagHub
 
-  # The exam is in the tags (the same ones posts and jobs use: following #ssc brings all three); the old category
-  # column is dropped in a later migration
+  # The exam is in the tags (the same ones posts and jobs use: following #ssc brings all three). The old category
+  # column is dropped by migration 20261205130000; the ignore stays until the release after it, then can go.
   self.ignored_columns += %w[exam_category]
 
   MAX_TAG_LIST_SIZE = 4
@@ -156,15 +156,6 @@ class MockExamTemplate < ApplicationRecord
   end
 
   # Open recruitments for this exam: open job posts sharing any of the test's tags, closing soonest first
-  def related_job_posts(limit: 3)
-    return JobPost.none if tag_names.empty?
-
-    JobPost.available.tagged_with_any(tag_names)
-      .reorder(Arel.sql("job_posts.deadline_at ASC NULLS LAST"), published_at: :desc)
-      .limit(limit)
-      .includes(:updates)
-  end
-
   # The index in sections_config of the section a question belongs to (by its name or one of its topics)
   def section_index_for(section_name)
     Array(sections_config).index do |section|

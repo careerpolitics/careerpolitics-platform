@@ -5,10 +5,9 @@ import { initializeSubscribeButton } from '../../packs/subscribeButton';
 // eslint-disable-next-line no-redeclare
 /* global InstantClick, instantClick, getCsrfToken, sendFetch */
 
+// Also in the Android app (which then clears the phone's notifications). The exact 'ForemWebView/1' check that skipped
+// this was for Forem's own iOS app, which marks them read itself; it never matched the CareerPolitics app.
 function markNotificationsAsRead() {
-  if (navigator.userAgent === 'ForemWebView/1') {
-    return;
-  }
   setTimeout(() => {
     if (document.getElementById('notifications-container')) {
       getCsrfToken().then((csrfToken) => {

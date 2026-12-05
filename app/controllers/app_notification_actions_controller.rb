@@ -1,14 +1,8 @@
 # Actions from the Android app's push notifications: reply to a comment, like it, follow back, mark as read.
-#
-# Signed in with the session cookie the app's WebView shares. The app can't send a CSRF token from a
-# notification, so instead every request must carry the X-CareerPolitics-App header: a page on another site
-# can't add custom headers to a credentialed request without a CORS preflight, and this header is never
-# allowed cross-origin. Requests that come with a foreign Origin are refused as well.
+# Only from the app itself (AppOnlyRequest: the X-CareerPolitics-App header instead of a CSRF token).
 class AppNotificationActionsController < ApplicationController
-  APP_HEADER = "X-CareerPolitics-App".freeze
+  include AppOnlyRequest
 
-  skip_before_action :verify_authenticity_token
-  before_action :require_app_request
   before_action :authenticate_user!
 
   def create
@@ -24,12 +18,6 @@ class AppNotificationActionsController < ApplicationController
   end
 
   private
-
-  def require_app_request
-    return if request.headers[APP_HEADER] == "1" && (request.origin.blank? || request.origin == URL.url.chomp("/"))
-
-    render json: { error: "Not allowed" }, status: :forbidden
-  end
 
   # body + comment_id (reply to that comment) or article_id (comment on the post)
   def reply

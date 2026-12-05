@@ -1,0 +1,59 @@
+<div class="crayons-card p-6">
+  <div class="flex items-center justify-between mb-4">
+    <h1 class="crayons-title">Import jobs</h1>
+    <%= link_to "Back", admin_job_posts_path, class: "c-btn c-btn--secondary" %>
+  </div>
+
+  <p class="mb-2">
+    A CSV file (from Excel: <em>Save as → CSV UTF-8</em>), one job per row. It's checked first; nothing is saved
+    until you import. New jobs are <strong>pending</strong> in the review queue; a job that's already here (same source
+    URL, or same title, organisation and last date) is updated and keeps its status, like the import API.
+  </p>
+  <p class="mb-4">
+    Columns: <code><%= JobPosts::CsvImport::HEADERS.join(", ") %></code> (<code>title</code> and
+    <code>organization_name</code> are required) · dates as 2026-12-31 or 31/12/2026 · up to 4 existing tags, separated
+    by commas · <code>post_type</code>: <%= JobPost::POST_TYPES.values.to_sentence %> ·
+    <%= link_to "Download the template", import_template_admin_job_posts_path %>
+  </p>
+
+  <%= form_with url: import_admin_job_posts_path, method: :post, multipart: true, local: true,
+                class: "flex gap-2 items-center mb-6" do %>
+    <input type="file" name="file" accept=".csv,text/csv" required>
+    <button type="submit" class="c-btn c-btn--primary">Check file</button>
+  <% end %>
+
+  <% if @import %>
+    <% if @import.error %>
+      <div class="crayons-notice crayons-notice--danger mb-4"><%= @import.error %></div>
+    <% else %>
+      <h2 class="crayons-subtitle-1 mb-2">
+        Check: <span style="color: var(--accent-success)"><%= @import.ok_rows.size %> OK</span>
+        (<%= @import.ok_rows.count(&:created) %> new, <%= @import.ok_rows.count { |row| !row.created } %> updates)
+        · <span style="color: var(--accent-danger)"><%= @import.error_rows.size %> with problems</span>
+        <span class="fs-s color-base-60">(nothing saved yet)</span>
+      </h2>
+      <% if @import.error_rows.any? %>
+        <table class="crayons-table w-100 mb-4">
+          <thead><tr><th style="width: 60px">Row</th><th>Job</th><th>Problem</th></tr></thead>
+          <tbody>
+            <% @import.error_rows.each do |row| %>
+              <tr>
+                <td><%= row.line %></td>
+                <td><%= truncate(row.attributes["title"], length: 80) %></td>
+                <td style="color: var(--accent-danger)"><%= row.errors.join("; ") %></td>
+              </tr>
+            <% end %>
+          </tbody>
+        </table>
+      <% end %>
+      <% if @import_token %>
+        <%= button_to "Import #{@import.ok_rows.size} jobs",
+                      commit_import_admin_job_posts_path, params: { token: @import_token },
+                      class: "c-btn c-btn--primary" %>
+        <% if @import.error_rows.any? %>
+          <p class="fs-s color-base-60 mt-2">The rows with problems are left out; fix them and import them in another file.</p>
+        <% end %>
+      <% end %>
+    <% end %>
+  <% end %>
+</div>

@@ -472,7 +472,7 @@ module Middlewares
 
       payload = decode_auth_token(token)
       return unless payload && payload["user_id"]
-      return if payload["purpose"] == Authentication::AuthToken::AUTH_PASS_PURPOSE
+      return unless Authentication::AuthToken.mobile_api?(payload)
 
       user = User.select(:id, :encrypted_password, :current_sign_in_at, :last_sign_in_at, :locked_at)
         .find_by(id: payload["user_id"])

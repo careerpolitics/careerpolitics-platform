@@ -28,7 +28,7 @@
                 <% if update == current %><span class="c-indicator c-indicator--info">current</span><% end %>
               </td>
               <td><%= update.display_title %><% if update.notes.present? %><br><small class="color-secondary"><%= strip_tags(job_post_note_html(update.notes)).squish.truncate(80) %></small><% end %></td>
-              <td><%= update.event_date ? l(update.event_date, format: :long) : tag.em("To be announced") %></td>
+              <td><%= update.dates_text || tag.em("To be announced") %></td>
               <td><% if update.url.present? %><%= link_to(update.pdf? ? "PDF" : "Link", update.url, class: "c-link", target: "_blank", rel: "noopener") %><% else %>—<% end %></td>
               <td class="whitespace-nowrap">
                 <%= link_to "Edit", edit_admin_job_post_update_path(@job_post, update), class: "crayons-btn crayons-btn--s crayons-btn--ghost" %>

@@ -40,7 +40,7 @@ RSpec.describe "Api::V0::MobileAuth", type: :request do
             )
         end
 
-        it "authenticates the user successfully and issues aligned jwt and remember_user_token cookies" do
+        it "authenticates the user successfully, returns the jwt and issues the remember_user_token cookie" do
           post "/api/auth/mobile_exchange", params: { provider: "google_oauth2", access_token: valid_access_token }
 
           expect(response).to have_http_status(:ok)
@@ -50,7 +50,7 @@ RSpec.describe "Api::V0::MobileAuth", type: :request do
           # Assert cookies are present and attributes are properly set (httponly)
           set_cookie_header = Array(response.headers["Set-Cookie"]).join("\n")
           expect(set_cookie_header).to be_present
-          expect(set_cookie_header).to match(/jwt=mock\.jwt\.token/)
+          expect(set_cookie_header).not_to match(/(?:\A|\n)jwt=/)
           expect(set_cookie_header).to match(/remember_user_token=/)
           expect(set_cookie_header).to match(/forem_user_signed_in=true/)
           expect(set_cookie_header).to match(/HttpOnly/i)
@@ -175,6 +175,23 @@ RSpec.describe "Api::V0::MobileAuth", type: :request do
 
         it "refuses a nonce that wasn't issued here" do
           stub_id_tokeninfo(id_token_claims.merge("nonce" => "made-up"))
+
+          exchange_id_token
+
+          expect(response).to have_http_status(:unauthorized)
+        end
+
+        it "accepts a token without a nonce while older app versions are around" do
+          stub_id_tokeninfo(id_token_claims)
+
+          exchange_id_token
+
+          expect(response).to have_http_status(:ok)
+        end
+
+        it "refuses a token without a nonce once nonces are required" do
+          allow(Api::V0::MobileAuthController).to receive(:nonce_required?).and_return(true)
+          stub_id_tokeninfo(id_token_claims)
 
           exchange_id_token
 

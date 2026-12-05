@@ -125,7 +125,6 @@
         <% @templates.each do |template| %>
           <%= render "mock_exams/test_card", template: template, best: @bests[template.id],
                                              running: running_by_template[template.id],
-                                             job: @jobs_by_template[template.id],
                                              sets_count: @published_counts[template.id].to_i,
                                              hindi: @hindi_template_ids.include?(template.id),
                                              saved: @saved_template_ids.include?(template.id) %>

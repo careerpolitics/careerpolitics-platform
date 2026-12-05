@@ -473,6 +473,37 @@ describe Rack, ".attack", throttle: true, type: :request do
     end
   end
 
+  describe "app_api_throttle_per_minute" do
+    let(:headers) { { "HTTP_FASTLY_CLIENT_IP" => "5.6.7.8", "X-CareerPolitics-App" => "1" } }
+
+    it "lets the app's lists past the generic API limits (shared mobile IPs), signed out" do
+      Timecop.freeze do
+        start_time = Time.current.beginning_of_minute
+        responses = (1..60).map do |i|
+          Timecop.travel(start_time + i.seconds)
+          get api_app_jobs_path, headers: headers
+        end
+
+        responses.each { |r| expect(r).not_to eq(429) }
+      end
+    end
+
+    it "throttles the app's lists after 180 requests per minute based on IP" do
+      Timecop.freeze do
+        start_time = Time.current.beginning_of_minute
+        valid_responses = (1..180).map do |i|
+          Timecop.travel(start_time + (i * 0.3).seconds)
+          get api_app_mock_exams_path, headers: headers
+        end
+        Timecop.travel(start_time + 55.seconds)
+        throttled_response = get api_app_jobs_path, headers: headers
+
+        valid_responses.each { |r| expect(r).not_to eq(429) }
+        expect(throttled_response).to eq(429)
+      end
+    end
+  end
+
   describe "api_key_throttle_per_minute" do
     it "throttles api get endpoints after 40 requests per minute based on API key across different IPs" do
       api_secret = create(:api_secret)

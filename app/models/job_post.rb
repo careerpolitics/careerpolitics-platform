@@ -1,6 +1,6 @@
 class JobPost < ApplicationRecord
-  # published / approved: replaced by `status`. category: replaced by the tags. All dropped in the next release
-  # (after this one is deployed everywhere).
+  # published / approved: replaced by `status`. category: replaced by the tags. Dropped by migration 20261205130000;
+  # the ignore stays until the release after it, then can go.
   self.ignored_columns += %w[published approved category]
 
   # A copy of the notification PDF for when the official site is down (admin upload)
@@ -105,9 +105,12 @@ class JobPost < ApplicationRecord
 
   # The post an admin URL points at: by slug (what #to_param gives), or by id for old all-digit links. A slug that
   # starts with digits ("72nd-bpsc-cce-2026") is never read as an id.
+  # Admin URLs: the slug, one the post had before (its temporary one from before the first publish, or one an admin
+  # changed), or an old all-digit id link
   def self.find_by_param!(param)
     param = param.to_s
-    find_by(slug: param) || (param.match?(/\A\d+\z/) ? find(param) : raise(ActiveRecord::RecordNotFound))
+    find_by(slug: param) || find_by_previous_slug(param) ||
+      (param.match?(/\A\d+\z/) ? find(param) : raise(ActiveRecord::RecordNotFound))
   end
 
   # A status change from the lifecycle: never left undone because old data fails a newer validation (logged)
@@ -145,7 +148,7 @@ class JobPost < ApplicationRecord
   # JobPostUpdate after a stage is added, edited or deleted:
   # - the current stage gives the listing type (a reopened form makes it an online form again);
   # - the latest dated online form stage gives the last date ("Applications reopened" sets the new one);
-  # - the latest dated admit card / exam stage gives the exam date;
+  # - the latest dated admit card / exam stage gives the exam date (its first day, for exams over several days);
   # - the post stays current while any stage does, and indefinitely while an exam, admit card or interview
   #   stage has no date yet ("date to be announced"); a closed post whose stages are current again is reopened.
   def recalculate_from_stages!
@@ -156,7 +159,7 @@ class JobPost < ApplicationRecord
     form = stages.select { |stage| stage.kind == "online_form" && stage.event_date }.max_by(&:event_date)
     self.deadline_at = form.event_date.beginning_of_day if form
     exam = stages.select { |stage| %w[admit_card exam].include?(stage.kind) && stage.event_date }.max_by(&:event_date)
-    self.exam_date = exam.event_date if exam
+    self.exam_date = exam.first_day if exam
 
     if stages.any?
       self.expires_at = stages_end(stages)
@@ -168,8 +171,10 @@ class JobPost < ApplicationRecord
     @expires_at_from_stages = false
   end
 
+  # The saved slug: a form shown again after a failed save (a first publish assigns the final slug before validating;
+  # an admin can edit the slug) must still post to the URL the record has, not the one it didn't get
   def to_param
-    slug
+    (persisted? && slug_in_database.presence) || slug
   end
 
   def path
@@ -300,12 +305,6 @@ class JobPost < ApplicationRecord
   end
 
   # Published mock tests sharing any of this post's tags ("Practise for this exam")
-  def related_mock_exams(limit: 3)
-    return MockExamTemplate.none if tag_names.empty?
-
-    MockExamTemplate.active_published.tagged_with_any(tag_names).order(created_at: :desc).limit(limit)
-  end
-
   def employment_type_schema_value
     return nil if employment_type.blank?
 

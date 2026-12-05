@@ -172,6 +172,10 @@ namespace :admin do
       end
       collection do
         post :bulk
+        # CSV import: check, then import (JobPosts::CsvImport)
+        match :import, via: %i[get post]
+        post :commit_import
+        get :import_template
       end
       # Stages of the recruitment (admit card, result…)
       resources :updates, only: %i[create edit update destroy], controller: "job_post_updates"

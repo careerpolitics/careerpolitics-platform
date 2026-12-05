@@ -80,7 +80,7 @@ RSpec.describe "Mock exam pages", type: :request do
       expect(response).to have_http_status(:moved_permanently)
     end
 
-    it "shows sections, the start button and the recruitments for the exam" do
+    it "shows sections and the start button, and no recruitments list" do
       sign_in user
       job = create(:job_post, :online_form, tag_list: [ssc.name], title: "SSC CGL 2026")
 
@@ -88,8 +88,8 @@ RSpec.describe "Mock exam pages", type: :request do
 
       expect(response.body).to include("General Knowledge")
       expect(response.body).to include("Start test")
-      expect(response.body).to include("Recruitments for this exam")
-      expect(response.body).to include(job.title)
+      expect(response.body).not_to include("Recruitments for this exam")
+      expect(response.body).not_to include(job.title)
       expect(response.body).to include('"@type":"FAQPage"')
     end
 

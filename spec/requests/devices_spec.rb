@@ -42,6 +42,14 @@ RSpec.describe "Devices" do
         expect(response.body).to include("error")
       end
     end
+
+    it "doesn't create apps it doesn't know" do
+      post devices_path, params: { token: "123", platform: "android", app_bundle: "com.example.spam" }
+
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(ConsumerApp.where(app_bundle: "com.example.spam")).to be_empty
+      expect(user.devices).to be_empty
+    end
   end
 
   describe "POST /users/devices/fcm_token" do
@@ -79,8 +87,38 @@ RSpec.describe "Devices" do
       expect(user.devices.pluck(:token)).to eq(["token-a"])
     end
 
+    it "creates the CareerPolitics app's row on first use" do
+      post fcm_token_devices_path, params: { fcm_token: "token-a" }
+
+      expect(response).to have_http_status(:ok)
+      expect(ConsumerApp.find_by(app_bundle: "com.murari.careerpolitics", platform: :android)).to be_present
+    end
+
+    it "doesn't create other apps" do
+      post fcm_token_devices_path, params: params.merge(app_bundle: "com.example.spam")
+
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(ConsumerApp.where(app_bundle: "com.example.spam")).to be_empty
+    end
+
+    it "refuses a request another site makes in the user's name" do
+      post fcm_token_devices_path, params: params, headers: { "Origin" => "https://evil.example" }
+      expect(response).to have_http_status(:forbidden)
+
+      post fcm_token_devices_path, params: params, headers: { "Sec-Fetch-Site" => "cross-site" }
+      expect(response).to have_http_status(:forbidden)
+
+      expect(user.devices).to be_empty
+    end
+
+    it "accepts the app's own requests (no Origin, the app header)" do
+      post fcm_token_devices_path, params: params, headers: { "X-CareerPolitics-App" => "1" }
+
+      expect(response).to have_http_status(:ok)
+    end
+
     it "returns a generic error without internal details on unexpected failures" do
-      allow(ConsumerApp).to receive(:find_or_create_by).and_raise(StandardError, "secret internals")
+      allow(ConsumerApp).to receive(:find_by).and_raise(StandardError, "secret internals")
 
       post fcm_token_devices_path, params: params
 
@@ -163,6 +201,17 @@ RSpec.describe "Devices" do
         expect(response).to have_http_status(:no_content)
         expect(Device.find_by(id: device.id)).to be_nil
       end
+    end
+
+    it "never deletes another user's device, whatever id is in the URL" do
+      other_device = create(:device)
+
+      delete device_path(other_device.user_id), params: {
+        token: other_device.token, platform: other_device.platform, app_bundle: other_device.consumer_app.app_bundle
+      }
+
+      expect(response).to have_http_status(:not_found)
+      expect(Device.find_by(id: other_device.id)).to be_present
     end
   end
 end

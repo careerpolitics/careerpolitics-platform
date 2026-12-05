@@ -22,7 +22,9 @@
     </div>
   <% end %>
 
-  <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+  <%# Not sold in the Android app (Play's payments policy: no other payment method there); credits bought on the web
+      work in the app. The script below shows this instead of the form in the app. %>
+  <p id="credits-not-in-app" class="crayons-notice crayons-notice--info" hidden><%= t("views.credits.new.form.not_in_app") %></p>
 
   <div style="margin-top: 30px; text-align: center">
     <%= render "pricing" %>
@@ -88,6 +90,17 @@
     var buyButton = document.getElementById('buy-credits-button');
     var amountInput = document.getElementById('amount-input');
     var errorsDiv = document.getElementById('payment-errors');
+
+    // In the Android app: no purchase form and no Razorpay (see #credits-not-in-app)
+    if (document.documentElement.classList.contains('cp-native-app')) {
+      document.getElementById('credits-not-in-app').hidden = false;
+      var form = document.querySelector('.credit-purchase-form');
+      if (form) form.style.display = 'none';
+      return;
+    }
+    var checkout = document.createElement('script');
+    checkout.src = 'https://checkout.razorpay.com/v1/checkout.js';
+    document.head.appendChild(checkout);
 
     function showError(msg) {
       errorsDiv.textContent = msg;

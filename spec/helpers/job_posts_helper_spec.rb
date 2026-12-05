@@ -44,6 +44,31 @@ RSpec.describe JobPostsHelper, type: :helper do
 
       expect(helper.job_post_timeline(job.reload).map { |entry| entry[:title] }.last).to eq("Prelims exam")
     end
+
+    it "shows only the stages, never a notice or last date made up from the post" do
+      job = create(:job_post, :online_form, published_at: 2.days.ago, deadline_at: 20.days.from_now,
+                                            notification_url: "https://ssc.gov.in/notice.pdf")
+      create(:job_post_update, job_post: job, kind: "admit_card", title: "Admit card", event_date: 30.days.from_now.to_date)
+
+      titles = helper.job_post_timeline(job.reload).map { |entry| entry[:title] }
+
+      expect(titles).to eq(["Admit card"])
+    end
+
+    it "orders periods by their first day and shows from – to" do
+      job = create(:job_post)
+      form = create(:job_post_update, job_post: job, kind: "online_form", title: "Applications",
+                                      starts_on: Date.new(2026, 12, 1), event_date: Date.new(2026, 12, 31))
+      create(:job_post_update, job_post: job, kind: "notification", title: "Notice", event_date: Date.new(2026, 11, 25))
+      create(:job_post_update, job_post: job, kind: "exam", title: "Exams",
+                               starts_on: Date.new(2027, 1, 12), event_date: Date.new(2027, 1, 20))
+
+      timeline = helper.job_post_timeline(job.reload)
+
+      expect(timeline.map { |entry| entry[:title] }).to eq(%w[Notice Applications Exams])
+      expect(timeline[1][:dates_text]).to eq(form.dates_text)
+      expect(timeline[1][:dates_text]).to include("–")
+    end
   end
 
   describe "#job_posts_filter_path" do

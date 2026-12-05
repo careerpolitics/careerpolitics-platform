@@ -61,6 +61,12 @@ module Authentication
         JWT.encode(payload, Rails.application.secret_key_base, "HS256")
       end
 
+      # A Bearer token signs someone in only when it was made for that (encode_mobile_api). Not any other JWT signed
+      # with secret_key_base, nor tokens from before purposes existed (2026-11-20; they lasted 30 days at most).
+      def mobile_api?(payload)
+        payload.is_a?(Hash) && payload["purpose"] == MOBILE_API_PURPOSE
+      end
+
       def extract_bearer_token(auth_header)
         return unless auth_header.is_a?(String) && auth_header.start_with?("Bearer ")
 

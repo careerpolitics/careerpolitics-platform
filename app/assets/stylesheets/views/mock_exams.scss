@@ -1,20 +1,6 @@
 // Mock tests: the list and the test page use the jobs layout and components (views/jobs.scss); these are the extras
 @import '../config/import';
 
-.mock-card__job {
-  position: relative; // above the card's full-size link
-  z-index: 1;
-  display: inline-flex;
-  gap: var(--su-1);
-  align-items: center;
-  margin-top: var(--su-2);
-  font-size: var(--fs-s);
-  font-weight: var(--fw-medium);
-  color: var(--accent-brand);
-
-  svg { width: 16px; height: 16px; }
-}
-
 .mock-resume {
   display: flex;
   align-items: center;

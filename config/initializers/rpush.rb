@@ -121,12 +121,16 @@ Rpush.reflect do |on|
   # end
 
   # Called when a notification is successfully delivered.
+  # The push's type: `notification_type` in the data Device#android_notification sends (Android; there's no `type`
+  # there, so the old dig('data', 'type') on the payload always said "unknown"), data.type for older iOS payloads
   on.notification_delivered do |notification|
+    data = (notification.data || {}).to_h.deep_stringify_keys
+    type = data["notification_type"].presence || data.dig("data", "type").presence || "unknown"
     ForemStatsClient.increment(
       "push_notifications.delivered",
       tags: [
         "app_bundle:#{notification.app&.bundle_id}",
-        "type:#{JSON.parse(notification.payload).dig('data', 'type') || 'unknown'}",
+        "type:#{type}",
         "host:#{ENV.fetch('APP_DOMAIN', nil)}",
       ],
     )

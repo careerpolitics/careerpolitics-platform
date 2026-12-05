@@ -141,7 +141,6 @@ pt:
         source: "Fonte: %{name}"
         related_jobs: Vagas relacionadas
         timeline: Linha do tempo
-        timeline_notice: Edital publicado
         timeline_current: Mais recente
         latest_update: "Última atualização · %{date}"
         date_tba: Data a ser anunciada
@@ -152,7 +151,6 @@ pt:
         closed_follow_hint: "Siga #%{tag} para saber do próximo recrutamento."
         closed_save_hint: Salve-a para mantê-la na sua lista de leitura.
         view: Ver
-        practice: Pratique para esta prova
         share_copy: Copiar link
         share_copied: Copiado para a área de transferência
         share_x: Compartilhar no X
@@ -160,7 +158,6 @@ pt:
         share_whatsapp: Compartilhar no WhatsApp
         share_facebook: Compartilhar no Facebook
         share_via: Compartilhar via…
-        mock_questions: "%{count} questões"
         share: Compartilhar
         link_copied: Link copiado
         not_published_notice: Esta vaga ainda não é pública (%{status}).

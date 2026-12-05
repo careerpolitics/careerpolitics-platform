@@ -146,7 +146,7 @@ RSpec.describe "FeedEvents" do
     end
 
     context "when a token is provided" do
-      let(:token)          { JWT.encode({ "user_id" => user.id }, Rails.application.secret_key_base, "HS256") }
+      let(:token)          { Authentication::AuthToken.encode_mobile_api(user) }
       let(:headers)        { { "Authorization" => "Bearer #{token}" } }
 
       it "creates a feed click event when passed as header" do

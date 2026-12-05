@@ -159,19 +159,6 @@
       </section>
     <% end %>
 
-    <% if @mock_exams.any? %>
-      <section class="job-section">
-        <h2><%= t("views.job_posts.show.practice") %></h2>
-        <div class="job-practice crayons-card crayons-card--secondary">
-          <% @mock_exams.each do |mock_exam| %>
-            <%= link_to mock_exam_path(mock_exam.slug) do %>
-              <span><%= mock_exam.title %></span><small><%= t("views.job_posts.show.mock_questions", count: mock_exam.total_questions) %></small>
-            <% end %>
-          <% end %>
-        </div>
-      </section>
-    <% end %>
-
     <% if @related_job_posts.any? %>
       <section class="job-section">
         <h2><%= t("views.job_posts.show.related_jobs") %></h2>
@@ -194,7 +181,7 @@
       <% if current_stage && current_stage.kind != "online_form" %>
         <%# A later stage is current: its date (or "date to be announced"), not the old last date %>
         <span class="job-actions__label"><%= current_stage.display_title %></span>
-        <strong class="job-actions__date"><%= current_stage.event_date ? l(current_stage.event_date, format: :long) : t("views.job_posts.show.date_tba") %></strong>
+        <strong class="job-actions__date"><%= current_stage.dates_text || t("views.job_posts.show.date_tba") %></strong>
       <% elsif job.online_form? && job.deadline_at %>
         <span class="job-actions__label"><%= t("views.job_posts.show.last_date") %></span>
         <strong class="job-actions__date"><%= l(job.deadline_at.to_date, format: :long) %></strong>

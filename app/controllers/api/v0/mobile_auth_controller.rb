@@ -5,6 +5,12 @@ module Api
 
       skip_before_action :verify_authenticity_token, only: %i[create nonce]
 
+      # Google ID tokens must carry our one-time nonce (see verify_google_id_token); off until the app versions
+      # without one are gone
+      def self.nonce_required?
+        ApplicationConfig["MOBILE_AUTH_REQUIRE_NONCE"] == "true"
+      end
+
       # GET /api/auth/mobile_nonce: a one-time nonce for the app's Google sign-in request
       def nonce
         response.headers["Cache-Control"] = "no-store"
@@ -80,15 +86,9 @@ module Api
               expires: 2.years.from_now
             }
 
+            # The token is in the response only: no `jwt` cookie (nothing reads one, and a 30-day sign-in token
+            # shouldn't ride along with every request)
             jwt_token = Authentication::AuthToken.encode_mobile_api(@user)
-
-            session_cookie_options = Rails.application.config.session_options.slice(:domain, :secure, :same_site)
-
-            cookies[:jwt] = session_cookie_options.merge(
-              value: jwt_token,
-              expires: 30.days.from_now,
-              httponly: true
-            )
 
             render json: { jwt: jwt_token }, status: :ok
           else
@@ -160,9 +160,12 @@ module Api
           raise StandardError, 'Token expired'
         end
 
-        # Tokens from the app carry a one-time nonce: it must be ours and unused (no replay). Older app versions
-        # send none; make it required once they're gone.
-        if parsed_response["nonce"].present? && !::Authentication::MobileNonce.consume(parsed_response["nonce"])
+        # Tokens from the app carry a one-time nonce: it must be ours and unused (no replay). App versions from
+        # before 2026-12-01 send none; once they're gone, set MOBILE_AUTH_REQUIRE_NONCE=true so a token without one
+        # (a stolen one, say) is refused.
+        if parsed_response["nonce"].blank?
+          raise StandardError, 'Missing nonce' if self.class.nonce_required?
+        elsif !::Authentication::MobileNonce.consume(parsed_response["nonce"])
           raise StandardError, 'Invalid nonce'
         end
 

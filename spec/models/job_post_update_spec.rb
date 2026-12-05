@@ -100,4 +100,34 @@ RSpec.describe JobPostUpdate, type: :model do
     expect(described_class.announced_by_default?("other")).to be(true)
     expect(described_class.announced_by_default?("answer_key")).to be(false)
   end
+
+  describe "a stage over several days" do
+    let(:job) { create(:job_post) }
+
+    it "shows from – to, and one date for a one-day stage" do
+      period = build(:job_post_update, job_post: job, starts_on: Date.new(2027, 1, 12), event_date: Date.new(2027, 1, 20))
+      day = build(:job_post_update, job_post: job, starts_on: nil, event_date: Date.new(2027, 1, 12))
+
+      expect(period.dates_text).to eq("#{I18n.l(Date.new(2027, 1, 12), format: :long)} – #{I18n.l(Date.new(2027, 1, 20), format: :long)}")
+      expect(day.dates_text).to eq(I18n.l(Date.new(2027, 1, 12), format: :long))
+      expect(build(:job_post_update, job_post: job, event_date: nil).dates_text).to be_nil
+    end
+
+    it "needs the last day, after the first one" do
+      expect(build(:job_post_update, job_post: job, starts_on: Date.new(2027, 1, 20), event_date: Date.new(2027, 1, 12))).not_to be_valid
+      expect(build(:job_post_update, job_post: job, starts_on: Date.new(2027, 1, 12), event_date: nil)).not_to be_valid
+    end
+
+    it "treats a period of one day as that day" do
+      stage = create(:job_post_update, job_post: job, starts_on: Date.new(2027, 1, 12), event_date: Date.new(2027, 1, 12))
+
+      expect(stage.starts_on).to be_nil
+    end
+
+    it "gives the post its exam date from the first day of the exams" do
+      create(:job_post_update, job_post: job, kind: "exam", starts_on: Date.new(2027, 1, 12), event_date: Date.new(2027, 1, 20))
+
+      expect(job.reload.exam_date.to_date).to eq(Date.new(2027, 1, 12))
+    end
+  end
 end

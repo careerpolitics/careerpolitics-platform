@@ -58,29 +58,22 @@ module JobPostsHelper
 
   # The recruitment's timeline, in date order: the notice and the online form (from the post itself, unless a
   # stage covers them), then the stages. [{ title:, kind:, date:, url:, current:, upcoming: }]
+  # The post's stages as the job page's timeline, in the order things happen: by their first day (a period's start),
+  # then the admin's order; undated ones ("date to be announced") last. Only the stages the team added: nothing is
+  # made up from the post's own publish or last date (a notice published here later than its real date would show
+  # the wrong one), so the notice is on the timeline when it's added as a Notification stage, with its own date.
   def job_post_timeline(job_post)
-    updates = job_post.updates.to_a
-    kinds = updates.map(&:kind)
-    entries = []
-    if kinds.exclude?("notification") && (job_post.published_at || job_post.notification_url.present?)
-      entries << { title: t("views.job_posts.show.timeline_notice"), kind: "notification",
-                   date: job_post.published_at&.to_date, url: job_post.notification_url.presence }
-    end
-    if job_post.online_form? && job_post.deadline_at && kinds.exclude?("online_form")
-      entries << { title: t("views.job_posts.show.last_date"), kind: "online_form",
-                   date: job_post.deadline_at.to_date, url: job_post.apply_link }
-    end
     current = job_post.current_update
-    entries += updates.map do |update|
-      { title: update.display_title, kind: update.kind, date: update.event_date, url: update.url.presence,
-        notes: update.notes.presence, update: update,
-        mirror_url: (update.pdf_mirror.url if update.pdf_mirror.present?) }
-    end
-    entries.sort_by! { |entry| [entry[:date] ? 0 : 1, entry[:date] || Date.new(9999)] }
-    current_entry = current ? entries.find { |entry| entry[:update] == current } : entries.find { |entry| entry[:kind] == "online_form" } || entries.last
-    entries.each do |entry|
-      entry[:current] = entry.equal?(current_entry)
-      entry[:upcoming] = !entry[:current] && entry[:date].present? && entry[:date] > Time.zone.today
+    updates = job_post.updates.to_a.each_with_index.sort_by do |update, index|
+      [update.first_day ? 0 : 1, update.first_day || Date.new(9999), update.position, index]
+    end.map(&:first)
+    today = Time.zone.today
+    updates.map do |update|
+      is_current = update == current
+      { title: update.display_title, kind: update.kind, date: update.event_date, starts_on: update.starts_on,
+        dates_text: update.dates_text, url: update.url.presence, notes: update.notes.presence, update: update,
+        mirror_url: (update.pdf_mirror.url if update.pdf_mirror.present?), current: is_current,
+        upcoming: !is_current && update.first_day.present? && update.first_day > today }
     end
   end
 

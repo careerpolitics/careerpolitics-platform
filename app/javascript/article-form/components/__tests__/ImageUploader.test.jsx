@@ -368,4 +368,43 @@ describe('<ImageUploader />', () => {
       );
     });
   });
+
+  describe('Editor v2, the CareerPolitics Android app', () => {
+    beforeAll(() => {
+      Object.defineProperty(window, 'navigator', {
+        value: { userAgent: 'ForemWebView/1 Android CareerPolitics' },
+        writable: true,
+      });
+      global.AndroidBridge = { imageUploadMessage: jest.fn() };
+    });
+
+    afterAll(() => {
+      resetNativeIOSCapabilities();
+      delete global.AndroidBridge;
+      delete global.window.ForemMobile;
+    });
+
+    it("asks the app's native picker instead of the file input", async () => {
+      global.window.ForemMobile = { injectNativeMessage: jest.fn() };
+
+      const { getByRole } = render(<ImageUploader editorVersion="v2" />);
+      getByRole('button', { name: /Upload image/i }).click();
+
+      await waitFor(() =>
+        expect(global.window.ForemMobile.injectNativeMessage).toHaveBeenCalledWith(
+          'imageUpload',
+          { action: 'imageUpload' },
+        ),
+      );
+      expect(document.getElementById('image-upload-field')).toBeNull();
+    });
+
+    it('uses the file input when the page has no ForemMobile bridge', () => {
+      delete global.window.ForemMobile;
+
+      render(<ImageUploader editorVersion="v2" />);
+
+      expect(document.getElementById('image-upload-field')).not.toBeNull();
+    });
+  });
 });

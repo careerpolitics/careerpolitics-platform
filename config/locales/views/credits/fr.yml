@@ -34,6 +34,7 @@ fr:
           submit: Complete Purchase
           submitting: Submitting...
           note_org: "*All org admins have access to credits owned by organization"
+          not_in_app: Credits can't be bought in the CareerPolitics app.
         switch:
           org: Switch to %{name}
           user: Switch to personal purchase

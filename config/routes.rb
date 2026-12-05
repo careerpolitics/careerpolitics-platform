@@ -77,6 +77,15 @@ Rails.application.routes.draw do
     end
 
     namespace :api, defaults: { format: "json" } do
+      # The Android app's native lists (app requests only, signed in with the WebView's cookie); outside the
+      # versioned public API. Saving and alerts use the site's own endpoints (POST /jobs/:slug/save, /tag_alerts).
+      namespace :app do
+        resources :jobs, only: [:index] do
+          get :filters, on: :collection
+        end
+        resources :mock_exams, only: [:index]
+      end
+
       scope module: :v1, constraints: ApiConstraints.new(version: 1, default: false) do
         # V1 only endpoints
         put "/articles/:id/unpublish", to: "articles#unpublish", as: :article_unpublish
@@ -208,6 +217,7 @@ Rails.application.routes.draw do
       get "/mailchimp/:secret/unsubscribe", to: "mailchimp_unsubscribes#index", as: :mailchimp_unsubscribe_check
       post "/mailchimp/:secret/unsubscribe", to: "mailchimp_unsubscribes#create", as: :mailchimp_unsubscribe
       resources :razorpay_events, only: [:create]
+      resources :google_play_events, only: [:create]
     end
 
     resources :magic_links, only: %i[show create new]
@@ -327,6 +337,8 @@ Rails.application.routes.draw do
         post :free_trial
       end
     end
+    # CP++ bought in the Android app through Google Play (PlayPurchasesController)
+    resources :play_purchases, only: [:create]
     get "/++", to: "pages#show", defaults: { slug: "++" }
     resources :github_repos, only: %i[index] do
       collection do
