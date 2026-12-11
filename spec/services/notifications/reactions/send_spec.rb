@@ -206,4 +206,107 @@ RSpec.describe Notifications::Reactions::Send, type: :service do
       expect(notification.notifiable).to eq(article)
     end
   end
+
+  context "when an existing notification was already read" do
+    around do |example|
+      Time.use_zone("UTC") { example.run }
+    end
+
+    let!(:existing_notification) do
+      described_class.call(reaction_data(article_reaction), user)
+      Notification.find_by!(user: user, notifiable: article, action: "Reaction").tap do |n|
+        n.update_column(:read, true)
+      end
+    end
+
+    it "keeps read=true via native SQL when siblings count does not grow" do
+      allow(Notifications).to receive(:reaction_upsert_sql).and_call_original
+      described_class.call(reaction_data(article_reaction), user)
+
+      expect(Notifications).to have_received(:reaction_upsert_sql)
+      expect(existing_notification.reload.read).to be(true)
+    end
+
+    it "resets read=false via native SQL when a new sibling reaction is added" do
+      allow(Notifications).to receive(:reaction_upsert_sql).and_call_original
+      create(:reaction, reactable: article, user: user3)
+      described_class.call(reaction_data(article_reaction), user)
+
+      expect(Notifications).to have_received(:reaction_upsert_sql)
+      expect(existing_notification.reload.read).to be(false)
+    end
+
+    it "persists identical json_data via native SQL and legacy Ruby for article and comment reactions",
+       :aggregate_failures do
+      create(:reaction, reactable: article, user: user3, category: "unicorn")
+      described_class.call(reaction_data(article_reaction), user)
+      native_article_json = Notification.find_by!(user: user, notifiable: article, action: "Reaction").json_data
+
+      Notification.delete_all
+      allow(Notifications).to receive(:native_bulk_upsert_supported?).and_return(false)
+      described_class.call(reaction_data(article_reaction), user)
+      legacy_article_json = Notification.find_by!(user: user, notifiable: article, action: "Reaction").json_data
+      expect(native_article_json).to eq(legacy_article_json)
+
+      Notification.delete_all
+      comment = create(:comment, commentable: article, user: user)
+      comment_reaction = create(:reaction, reactable: comment, user: user2)
+      allow(Notifications).to receive(:native_bulk_upsert_supported?).and_call_original
+      described_class.call(reaction_data(comment_reaction), user)
+      native_comment_json = Notification.find_by!(user: user, notifiable: comment, action: "Reaction").json_data
+
+      Notification.delete_all
+      allow(Notifications).to receive(:native_bulk_upsert_supported?).and_return(false)
+      described_class.call(reaction_data(comment_reaction), user)
+      legacy_comment_json = Notification.find_by!(user: user, notifiable: comment, action: "Reaction").json_data
+      expect(native_comment_json).to eq(legacy_comment_json)
+    end
+  end
+
+  describe "push notifications" do
+    around do |example|
+      Time.use_zone("UTC") { example.run }
+    end
+
+    before do
+      create(:reaction, reactable: article, user: user3, created_at: 1.day.ago)
+      allow(PushNotifications::UnifiedNotifier).to receive(:call)
+    end
+
+    def pushed_payload_builder
+      builder = nil
+      expect(PushNotifications::UnifiedNotifier).to have_received(:call).once do |**args|
+        expect(args).to include(user_ids: [user.id], preference_key: :mobile_reaction_notifications)
+        builder = args[:payload_builder]
+      end
+      builder
+    end
+
+    it "pushes the latest reaction with its siblings via the native upsert", :aggregate_failures do
+      allow(Notifications).to receive(:reaction_upsert_sql).and_call_original
+
+      described_class.call(reaction_data(article_reaction), user)
+
+      expect(Notifications).to have_received(:reaction_upsert_sql)
+      builder = pushed_payload_builder
+      expect(builder.reaction).to eq(article_reaction)
+      expect(builder.aggregated_siblings.map { |sibling| sibling[:user][:id] }).to eq([user2.id, user3.id])
+    end
+
+    it "pushes the latest reaction with its siblings via the legacy fallback", :aggregate_failures do
+      allow(Notifications).to receive(:native_bulk_upsert_supported?).and_return(false)
+
+      described_class.call(reaction_data(article_reaction), user)
+
+      builder = pushed_payload_builder
+      expect(builder.reaction).to eq(article_reaction)
+      expect(builder.aggregated_siblings.size).to eq(2)
+    end
+
+    it "does not push to organizations" do
+      described_class.call(reaction_data(article_reaction), create(:organization))
+
+      expect(PushNotifications::UnifiedNotifier).not_to have_received(:call)
+    end
+  end
 end

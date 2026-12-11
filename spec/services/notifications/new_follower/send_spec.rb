@@ -69,8 +69,11 @@ RSpec.describe Notifications::NewFollower::Send, type: :service do
         described_class.call(payload)
       end
 
+      # Followers are loaded with only the columns notifications need; the one `users.*` lookup
+      # is the followed user loaded for the push notification
       user_selects = queries.select { |sql| sql.start_with?('SELECT "users".* FROM "users"') }
-      expect(user_selects.size).to eq(2)
+      expect(user_selects.size).to eq(1)
+      expect(queries).to include(a_string_starting_with('SELECT "users"."id", "users"."name"'))
 
       follow_select = queries.detect { |sql| sql.include?('FROM "follows"') }
       expect(follow_select).to include('"follows"."blocked" IN (')
@@ -195,6 +198,63 @@ RSpec.describe Notifications::NewFollower::Send, type: :service do
           described_class.call(follow_data(unfollow))
         end.not_to change(Notification, :count)
       end
+    end
+
+    it "matches legacy upsert json_data and update semantics under UTC for user and organization follows",
+       :aggregate_failures do
+      Time.use_zone("UTC") do
+        allow(Notifications).to receive(:follower_upsert_sql).and_call_original
+        native_first = described_class.call(follow_data(follow))
+        expect(Notifications).to have_received(:follower_upsert_sql)
+        expect(native_first).to be_persisted
+
+        native_updated = described_class.call(follow_data(follow2), is_read: true)
+        expect(native_updated.id).to eq(native_first.id)
+        expect(native_updated.read).to be(true)
+
+        Notification.delete_all
+        allow(Notifications).to receive(:follower_upsert_sql).and_return(nil)
+        legacy = described_class.call(follow_data(follow2), is_read: true)
+        expect(native_updated.json_data).to eq(legacy.json_data)
+
+        org_follow = user.follow(organization)
+        allow(Notifications).to receive(:follower_upsert_sql).and_call_original
+        native_org = described_class.call(follow_data(org_follow))
+        expect(native_org.organization_id).to eq(organization.id)
+        expect(native_org.user_id).to be_nil
+      end
+    end
+  end
+
+  describe "push notifications" do
+    around do |example|
+      Time.use_zone("UTC") { example.run }
+    end
+
+    before { allow(PushNotifications::UnifiedNotifier).to receive(:call) }
+
+    it "pushes the new follower to the followed user via the native upsert" do
+      described_class.call(follow_data(follow))
+
+      expect(PushNotifications::UnifiedNotifier).to have_received(:call).once.with(
+        hash_including(user_ids: [user2.id], preference_key: :mobile_follower_notifications),
+      )
+    end
+
+    it "pushes the new follower to the followed user via the legacy fallback" do
+      allow(Notifications).to receive(:follower_upsert_sql).and_return(nil)
+
+      described_class.call(follow_data(follow))
+
+      expect(PushNotifications::UnifiedNotifier).to have_received(:call).once.with(
+        hash_including(user_ids: [user2.id], preference_key: :mobile_follower_notifications),
+      )
+    end
+
+    it "does not push for organization follows" do
+      described_class.call(follow_data(user.follow(organization)))
+
+      expect(PushNotifications::UnifiedNotifier).not_to have_received(:call)
     end
   end
 end

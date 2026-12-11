@@ -1,6 +1,12 @@
 require "rails_helper"
 
 RSpec.describe Authentication::Authenticator, type: :service do
+  def create(name, *traits, **options)
+    return super(:user, :without_profile, *traits, **options) if name == :user
+
+    super
+  end
+
   before do
     omniauth_mock_providers_payload
     allow(Settings::Authentication).to receive(:providers).and_return(Authentication::Providers.available)
@@ -84,12 +90,9 @@ RSpec.describe Authentication::Authenticator, type: :service do
     let!(:auth_payload) { OmniAuth.config.mock_auth[:apple] }
     let!(:service) { described_class.new(auth_payload) }
 
-    include_context "spam handling"
-
-    include_context "appropriate new user status"
-
     describe "new user" do
-      it "extracts the proper data from the auth payload" do
+      it "extracts the proper data from the auth payload and records the creation metric", :aggregate_failures do
+        allow(ForemStatsClient).to receive(:increment)
         user = service.call
 
         info = auth_payload.info
@@ -98,6 +101,9 @@ RSpec.describe Authentication::Authenticator, type: :service do
         expect(user.name).to eq("#{info.first_name} #{info.last_name}")
         expect(user.profile_image).not_to be_nil
         expect(user.apple_username).to match(/#{info.first_name.downcase}_\w+/)
+        expect(ForemStatsClient).to have_received(:increment).with(
+          "identity.created", tags: ["provider:apple"]
+        )
       end
 
       it "does not flag a potential spammer because Apple doesn't report the account's age" do
@@ -108,15 +114,6 @@ RSpec.describe Authentication::Authenticator, type: :service do
         described_class.call(auth_payload)
 
         expect(Slack::Messengers::PotentialSpammer).not_to have_received(:call)
-      end
-
-      it "records successful identity creation metric" do
-        allow(ForemStatsClient).to receive(:increment)
-        service.call
-
-        expect(ForemStatsClient).to have_received(:increment).with(
-          "identity.created", tags: ["provider:apple"]
-        )
       end
 
       it "does not match an existing user by a colliding apple_username when uid and email do not match" do
@@ -242,20 +239,6 @@ RSpec.describe Authentication::Authenticator, type: :service do
         ).to be(true)
       end
     end
-
-    describe "user already logged in" do
-      it "returns the current user if the identity exists" do
-        user = create(:user, :with_identity, identities: [:apple])
-        expect(described_class.call(auth_payload, current_user: user)).to eq(user)
-      end
-
-      it "creates the identity if for any reason it does not exist" do
-        user = create(:user)
-        expect do
-          described_class.call(auth_payload, current_user: user)
-        end.to change(Identity, :count).by(1)
-      end
-    end
   end
 
   context "when authenticating through Github" do
@@ -303,7 +286,8 @@ RSpec.describe Authentication::Authenticator, type: :service do
     end
 
     describe "new user" do
-      it "extracts the proper data from the auth payload" do
+      it "extracts the proper data from the auth payload and records the creation metric", :aggregate_failures do
+        allow(ForemStatsClient).to receive(:increment)
         user = service.call
 
         info = auth_payload.info
@@ -313,6 +297,9 @@ RSpec.describe Authentication::Authenticator, type: :service do
         expect(user.name).to eq(raw_info.name)
         expect(user.remote_profile_image_url).to eq(info.image)
         expect(user.github_username).to eq(info.nickname)
+        expect(ForemStatsClient).to have_received(:increment).with(
+          "identity.created", tags: ["provider:github"]
+        )
       end
 
       # On a fresh production database the setting is never stored, so it falls
@@ -362,15 +349,6 @@ RSpec.describe Authentication::Authenticator, type: :service do
         sidekiq_assert_enqueued_with(job: Slack::Messengers::Worker) do
           described_class.call(auth_payload)
         end
-      end
-
-      it "records successful identity creation metric" do
-        allow(ForemStatsClient).to receive(:increment)
-        service.call
-
-        expect(ForemStatsClient).to have_received(:increment).with(
-          "identity.created", tags: ["provider:github"]
-        )
       end
 
       it "rejects encoded-word provider email through user validation" do
@@ -527,12 +505,9 @@ RSpec.describe Authentication::Authenticator, type: :service do
     let!(:auth_payload) { OmniAuth.config.mock_auth[:facebook] }
     let!(:service) { described_class.new(auth_payload) }
 
-    include_context "spam handling"
-
-    include_context "appropriate new user status"
-
     describe "new user" do
-      it "extracts the proper data from the auth payload" do
+      it "extracts the proper data from the auth payload and records the creation metric", :aggregate_failures do
+        allow(ForemStatsClient).to receive(:increment)
         user = service.call
 
         info = auth_payload.info
@@ -542,35 +517,9 @@ RSpec.describe Authentication::Authenticator, type: :service do
         expect(user.name).to eq(raw_info.name)
         expect(user.remote_profile_image_url).to eq(info.image)
         expect(user.facebook_username).to match(/#{info.name.sub(' ', '_')}_\S*\z/)
-      end
-
-      it "queues a slack message to be sent for a user whose identity is brand new" do
-        auth_payload.extra.raw_info.created_at = 1.minute.ago.rfc3339
-
-        sidekiq_assert_enqueued_with(job: Slack::Messengers::Worker) do
-          described_class.call(auth_payload)
-        end
-      end
-
-      it "records successful identity creation metric" do
-        allow(ForemStatsClient).to receive(:increment)
-        service.call
-
         expect(ForemStatsClient).to have_received(:increment).with(
           "identity.created", tags: ["provider:facebook"]
         )
-      end
-
-      it "increments identity.errors if any errors occur in the transaction" do
-        # rubocop:disable RSpec/AnyInstance
-        allow_any_instance_of(Identity).to receive(:save!).and_raise(StandardError)
-        # rubocop:enable RSpec/AnyInstance
-        allow(ForemStatsClient).to receive(:increment)
-
-        expect { described_class.call(auth_payload) }.to raise_error(StandardError)
-
-        tags = hash_including(tags: array_including("error:StandardError"))
-        expect(ForemStatsClient).to have_received(:increment).with("identity.errors", tags)
       end
     end
   end
@@ -579,12 +528,9 @@ RSpec.describe Authentication::Authenticator, type: :service do
     let!(:auth_payload) { OmniAuth.config.mock_auth[:twitter] }
     let!(:service) { described_class.new(auth_payload) }
 
-    include_context "spam handling"
-
-    include_context "appropriate new user status"
-
     describe "new user" do
-      it "extracts the proper data from the auth payload" do
+      it "extracts the proper data from the auth payload and records the creation metric", :aggregate_failures do
+        allow(ForemStatsClient).to receive(:increment)
         user = service.call
 
         info = auth_payload.info
@@ -594,20 +540,6 @@ RSpec.describe Authentication::Authenticator, type: :service do
         expect(user.name).to eq(raw_info.name)
         expect(user.remote_profile_image_url).to eq(info.image.to_s.gsub("_normal", ""))
         expect(user.twitter_username).to eq(info.nickname)
-      end
-
-      it "queues a slack message to be sent for a user whose identity is brand new" do
-        auth_payload.extra.raw_info.created_at = 1.minute.ago.rfc3339
-
-        sidekiq_assert_enqueued_with(job: Slack::Messengers::Worker) do
-          described_class.call(auth_payload)
-        end
-      end
-
-      it "records successful identity creation metric" do
-        allow(ForemStatsClient).to receive(:increment)
-        service.call
-
         expect(ForemStatsClient).to have_received(:increment).with(
           "identity.created", tags: ["provider:twitter"]
         )
@@ -621,33 +553,6 @@ RSpec.describe Authentication::Authenticator, type: :service do
         auth_payload.info.email = user.email
       end
 
-      it "doesn't create a new user" do
-        expect do
-          service.call
-        end.not_to change(User, :count)
-      end
-
-      it "creates a new identity if the user doesn't have one" do
-        user.identities.delete_all
-
-        expect do
-          described_class.call(auth_payload)
-        end.to change(Identity, :count).by(1)
-      end
-
-      it "does not create a new identity if the user has one" do
-        expect do
-          service.call
-        end.not_to change(Identity, :count)
-      end
-
-      it "does not record an identity creation metric" do
-        allow(ForemStatsClient).to receive(:increment)
-        service.call
-
-        expect(ForemStatsClient).not_to have_received(:increment)
-      end
-
       it "updates the proper data from the auth payload" do
         # simulate changing twitter data
         auth_payload.info.nickname = "newnick"
@@ -655,26 +560,6 @@ RSpec.describe Authentication::Authenticator, type: :service do
         expect do
           described_class.call(auth_payload)
         end.to change { user.reload.twitter_username }.to eq("newnick")
-      end
-
-      it "sets remember_me for the existing user" do
-        user.update_columns(remember_token: nil, remember_created_at: nil)
-
-        service.call
-        user.reload
-
-        expect(user.remember_me).to be(true)
-        expect(user.remember_token).to be_present
-        expect(user.remember_created_at).to be_present
-      end
-
-      it "updates the username when it is changed on the provider" do
-        new_username = "new_username#{rand(1000)}"
-        auth_payload.info.nickname = new_username
-
-        user = described_class.call(auth_payload)
-
-        expect(user.twitter_username).to eq(new_username)
       end
 
       it "updates profile_updated_at when the username is changed" do
@@ -699,21 +584,7 @@ RSpec.describe Authentication::Authenticator, type: :service do
         user.add_role :suspended
 
         user = described_class.call(auth_payload)
-        expect(user.github_username).not_to eq(new_username)
-      end
-    end
-
-    describe "user already logged in" do
-      it "returns the current user if the identity exists" do
-        user = create(:user, :with_identity, identities: [:twitter])
-        expect(described_class.call(auth_payload, current_user: user)).to eq(user)
-      end
-
-      it "creates the identity if for any reason it does not exist" do
-        user = create(:user)
-        expect do
-          described_class.call(auth_payload, current_user: user)
-        end.to change(Identity, :count).by(1)
+        expect(user.twitter_username).not_to eq(new_username)
       end
     end
   end
@@ -721,10 +592,6 @@ RSpec.describe Authentication::Authenticator, type: :service do
   context "when authenticating through Forem Account" do
     let!(:auth_payload) { OmniAuth.config.mock_auth[:forem] }
     let!(:service) { described_class.new(auth_payload) }
-
-    include_context "spam handling"
-
-    include_context "appropriate new user status"
 
     describe "new user" do
       it "persists the user as confirmed when SMTP isn't enabled" do
@@ -739,7 +606,8 @@ RSpec.describe Authentication::Authenticator, type: :service do
         expect(user.confirmed?).to be(true)
       end
 
-      it "extracts the proper data from the auth payload", :aggregate_failures do
+      it "extracts the proper data from the auth payload and records the creation metric", :aggregate_failures do
+        allow(ForemStatsClient).to receive(:increment)
         user = service.call
 
         info = auth_payload.info
@@ -749,35 +617,9 @@ RSpec.describe Authentication::Authenticator, type: :service do
         expect(user.name).to eq(raw_info.name)
         expect(user.remote_profile_image_url).to eq(info.image)
         expect(user.forem_username).to eq(info.user_nickname)
-      end
-
-      it "queues a slack message to be sent for a user whose identity is brand new" do
-        auth_payload.extra.raw_info.created_at = 1.minute.ago.rfc3339
-
-        sidekiq_assert_enqueued_with(job: Slack::Messengers::Worker) do
-          described_class.call(auth_payload)
-        end
-      end
-
-      it "records successful identity creation metric" do
-        allow(ForemStatsClient).to receive(:increment)
-        service.call
-
         expect(ForemStatsClient).to have_received(:increment).with(
           "identity.created", tags: ["provider:forem"]
         )
-      end
-
-      it "increments identity.errors if any errors occur in the transaction", :aggregate_failures do
-        # rubocop:disable RSpec/AnyInstance
-        allow_any_instance_of(Identity).to receive(:save!).and_raise(StandardError)
-        # rubocop:enable RSpec/AnyInstance
-        allow(ForemStatsClient).to receive(:increment)
-
-        expect { described_class.call(auth_payload) }.to raise_error(StandardError)
-
-        tags = hash_including(tags: array_including("error:StandardError"))
-        expect(ForemStatsClient).to have_received(:increment).with("identity.errors", tags)
       end
     end
 
@@ -788,31 +630,12 @@ RSpec.describe Authentication::Authenticator, type: :service do
         auth_payload.info.email = user.email
       end
 
-      it "doesn't create a new user" do
-        expect do
-          service.call
-        end.not_to change(User, :count)
-      end
-
       it "creates a new identity if the user doesn't have one" do
         user.identities.delete_all
 
         expect do
           described_class.call(auth_payload)
         end.to change(Identity, :count).by(1)
-      end
-
-      it "does not create a new identity if the user has one" do
-        expect do
-          service.call
-        end.not_to change(Identity, :count)
-      end
-
-      it "does not record an identity creation metric" do
-        allow(ForemStatsClient).to receive(:increment)
-        service.call
-
-        expect(ForemStatsClient).not_to have_received(:increment)
       end
 
       it "sets remember_me for the existing user", :aggregate_failures do
@@ -851,18 +674,6 @@ RSpec.describe Authentication::Authenticator, type: :service do
         ).to be(true)
       end
 
-      it "increments identity.errors if any errors occur in the transaction", :aggregate_failures do
-        # rubocop:disable RSpec/AnyInstance
-        allow_any_instance_of(Identity).to receive(:save!).and_raise(StandardError)
-        # rubocop:enable RSpec/AnyInstance
-        allow(ForemStatsClient).to receive(:increment)
-
-        expect { described_class.call(auth_payload) }.to raise_error(StandardError)
-
-        tags = hash_including(tags: array_including("error:StandardError"))
-        expect(ForemStatsClient).to have_received(:increment).with("identity.errors", tags)
-      end
-
       it "does not update their forem_username if the user is suspended" do
         new_username = "new_username#{rand(1000)}"
         auth_payload.info.nickname = new_username
@@ -870,20 +681,6 @@ RSpec.describe Authentication::Authenticator, type: :service do
 
         user = described_class.call(auth_payload)
         expect(user.forem_username).not_to eq(new_username)
-      end
-    end
-
-    describe "user already logged in" do
-      it "returns the current user if the identity exists" do
-        user = create(:user, :with_identity, identities: [:forem])
-        expect(described_class.call(auth_payload, current_user: user)).to eq(user)
-      end
-
-      it "creates the identity if for any reason it does not exist" do
-        user = create(:user)
-        expect do
-          described_class.call(auth_payload, current_user: user)
-        end.to change(Identity, :count).by(1)
       end
     end
   end

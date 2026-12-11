@@ -9,6 +9,7 @@ if ENV["CI"]
   SimpleCov.formatter = SimpleCov::Formatter::JSONFormatter
   SimpleCov.command_name("rspec_ci_node_#{ENV.fetch('CI_NODE_INDEX', 0)}")
 end
+SimpleCov.start("rails") unless ENV["COVERAGE"] == "false"
 
 require "spec_helper"
 

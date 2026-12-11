@@ -268,7 +268,7 @@ module Ai
 
       trust_factors = []
       trust_factors << "published by a verified organization" if article.organization&.verified?
-      trust_factors << "written by a DEV++ subscriber" if article.user.trusted_subscriber?
+      trust_factors << "written by a DEV++ subscriber" if article.user.base_subscriber?
       trust_factors << "written by a trusted member of the community" if article.user.trusted?
 
       score = article.user.score.to_i

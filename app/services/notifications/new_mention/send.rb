@@ -18,14 +18,7 @@ module Notifications
       def call
         return if skip_notification?
 
-        Notification.create(
-          user_id: mention.user_id,
-          notifiable_id: mention.id,
-          notifiable_type: "Mention",
-          subforem_id: mention.mentionable.subforem_id,
-          action: nil,
-          json_data: json_data,
-        )
+        create_mention_notification!
 
       #   Send enhanced push notification
         send_push_notification
@@ -34,6 +27,37 @@ module Notifications
       private
 
       attr_reader :mention
+
+      def create_mention_notification!
+        if (sql = Notifications.mention_insert_sql(mention: mention, now: Time.current))
+          result = Notification.connection.exec_query(sql, "Notification Mention Insert")
+          if result.rows.any?
+            ActiveRecord.after_all_transactions_commit do
+              Notification.schedule_cleanup_for(mention.user_id)
+            end
+          end
+          return
+        end
+
+        legacy_create_notification
+      end
+
+      def legacy_create_notification
+        Notification.create(
+          user_id: mention.user_id,
+          notifiable_id: mention.id,
+          notifiable_type: "Mention",
+          subforem_id: mention.mentionable.subforem_id,
+          action: nil,
+          json_data: json_data,
+        )
+      end
+
+      def strip_html_tags(html)
+        return "" if html.nil?
+
+        ForemNative.full_sanitize(html) || strip_tags(html)
+      end
 
       def skip_notification?
         mention.mentionable.score.negative? ||

@@ -13,22 +13,44 @@ module Notifications
       delegate :user_data, to: Notifications
 
       def call
-        notification = Notification.create(
-          user_id: badge_achievement.user.id,
-          notifiable_id: badge_achievement.id,
-          notifiable_type: "BadgeAchievement",
-          action: nil,
-          json_data: json_data,
-        )
+        notification = create_notification
 
-      #   Send push notification to User
-        send_push_notification
+        # Send push notification to User, but not again for a duplicate (e.g. a redelivered job)
+        send_push_notification if notification&.persisted?
         notification
       end
 
       private
 
       attr_reader :badge_achievement
+
+      def create_notification
+        if (sql = Notifications.badge_achievement_insert_sql(
+          badge_achievement: badge_achievement,
+          now: Time.current,
+        ))
+          result = Notification.connection.exec_query(sql, "Notification Badge Achievement Insert")
+          notification = Notifications.instantiate_from_result(result)
+          if notification
+            ActiveRecord.after_all_transactions_commit do
+              Notification.schedule_cleanup_for(badge_achievement.user_id)
+            end
+            return notification
+          end
+        end
+
+        legacy_create_notification
+      end
+
+      def legacy_create_notification
+        Notification.create(
+          user_id: badge_achievement.user.id,
+          notifiable_id: badge_achievement.id,
+          notifiable_type: "BadgeAchievement",
+          action: nil,
+          json_data: json_data,
+        )
+      end
 
       def json_data
         description = badge_achievement.include_default_description ? badge_achievement.badge.description : nil

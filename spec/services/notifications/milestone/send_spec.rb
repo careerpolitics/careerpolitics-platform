@@ -83,6 +83,73 @@ RSpec.describe Notifications::Milestone::Send, type: :service do
         coll = Notification.where(organization_id: article.organization_id)
         expect { send_milestone_notification_reaction }.to change { coll.count }.by(1)
       end
+
+      it "still notifies the author when the organization milestone already exists" do
+        create(:notification, user: nil, organization: organization, notifiable: article,
+                              action: "Milestone::Reaction::50")
+
+        expect { send_milestone_notification_reaction }
+          .to change { user.notifications.where(action: "Milestone::Reaction::50").count }.by(1)
+          .and(not_change { Notification.where(organization_id: organization.id).count })
+      end
+
+      it "persists identical json_data via native SQL and legacy fallback under UTC", :aggregate_failures do
+        Time.use_zone("UTC") do
+          stub_const("Constants::RandomGifs::IDS", ["gif123"])
+          allow(Notifications).to receive(:milestone_insert_sql).and_call_original
+
+          send_milestone_notification_reaction
+          expect(Notifications).to have_received(:milestone_insert_sql)
+          native_user_json = user.notifications.find_by!(action: "Milestone::Reaction::50").json_data
+          native_org_json = Notification.find_by!(organization_id: organization.id,
+                                                  action: "Milestone::Reaction::50").json_data
+
+          Notification.delete_all
+          allow(Notifications).to receive(:milestone_insert_sql).and_return(nil)
+          send_milestone_notification_reaction
+
+          legacy_user_json = user.notifications.find_by!(action: "Milestone::Reaction::50").json_data
+          legacy_org_json = Notification.find_by!(organization_id: organization.id,
+                                                  action: "Milestone::Reaction::50").json_data
+          expect(native_user_json).to eq(legacy_user_json)
+          expect(native_org_json).to eq(legacy_org_json)
+        end
+      end
+    end
+  end
+
+  describe "push notifications" do
+    around do |example|
+      Time.use_zone("UTC") { example.run }
+    end
+
+    before { allow(PushNotifications::UnifiedNotifier).to receive(:call) }
+
+    it "pushes the milestone to the article author once" do
+      send_milestone_notification_reaction
+
+      expect(PushNotifications::UnifiedNotifier).to have_received(:call).once.with(
+        hash_including(user_ids: [user.id], preference_key: :mobile_milestone_notifications),
+      )
+    end
+
+    it "pushes the milestone when falling back to the legacy insert" do
+      allow(Notifications).to receive(:milestone_insert_sql).and_return(nil)
+
+      send_milestone_notification_reaction
+
+      expect(user.notifications.where(action: "Milestone::Reaction::50")).to exist
+      expect(PushNotifications::UnifiedNotifier).to have_received(:call).once.with(
+        hash_including(user_ids: [user.id], preference_key: :mobile_milestone_notifications),
+      )
+    end
+
+    it "does not push when no milestone is reached" do
+      article.update_column(:public_reactions_count, 5)
+
+      send_milestone_notification_reaction
+
+      expect(PushNotifications::UnifiedNotifier).not_to have_received(:call)
     end
   end
 end
