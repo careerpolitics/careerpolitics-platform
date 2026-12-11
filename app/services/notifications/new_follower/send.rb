@@ -68,25 +68,31 @@ module Notifications
                 Notification.schedule_cleanup_for(followable_id)
               end
             end
+            send_push_notification(followable_id, primary_follower) if followable_type == "User"
             return notification
           end
         end
 
-        legacy_upsert_notification(notification_params, notifiable_follow, followers, primary_follower, now)
+        notification = legacy_upsert_notification(notification_params, notifiable_follow, followers, primary_follower,
+                                                   now)
+        send_push_notification(followable_id, primary_follower) if followable_type == "User"
+        notification
       end
 
       private
 
-          notification.notifiable_id = notifiable_follow.id
-          notification.notifiable_type = "Follow"
+      attr_reader :followable_id, :followable_type, :follower_id, :is_read
 
-          notification.json_data = json_data
-          notification.notified_at = Time.current
-          notification.read = is_read
-          notification.save!
-
-          send_push_notification(followable_id, follower(followers)) if followable_type == "User"
-        end
+      def legacy_upsert_notification(notification_params, notifiable_follow, followers, primary_follower, now)
+        aggregated_siblings = followers.map { |f| user_data(f) }
+        json_data = { user: user_data(primary_follower), aggregated_siblings: aggregated_siblings }
+        notification = Notification.find_or_initialize_by(notification_params)
+        notification.notifiable_id = notifiable_follow.id
+        notification.notifiable_type = "Follow"
+        notification.json_data = json_data
+        notification.notified_at = now
+        notification.read = is_read
+        notification.save!
         notification
       end
 

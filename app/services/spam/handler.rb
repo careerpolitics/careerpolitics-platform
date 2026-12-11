@@ -120,7 +120,7 @@ module Spam
     def self.handle_comment!(comment:)
       # Existing checks for trusted users.
       return :not_spam if comment.user.badge_achievements_count > 6
-      return :not_spam if comment.user.trusted_subscriber?
+      return :not_spam if comment.user.base_subscriber?
 
       if (count = new_account_comment_flood_count(user: comment.user))
         mark_as_spam!(user: comment.user, reason: "new_account_comment_flood", commented_post_count: count,
@@ -513,7 +513,7 @@ module Spam
     def self.minimum_indexed_article?(article)
       article.organization&.baseline_score.to_i.positive? ||
         article.baseline_score.to_i.positive? ||
-        article.user&.trusted_subscriber? == true ||
+        article.user&.base_subscriber? == true ||
         article.user&.member_of_minimum_indexed_organization? == true
     end
 
@@ -612,7 +612,7 @@ module Spam
     def self.low_trust_user?(user)
       return false unless user
       return false if exempt_from_auto_block?(user: user)
-      return false if user.trusted? || user.auditable? || user.super_moderator? || user.trusted_subscriber?
+      return false if user.trusted? || user.auditable? || user.super_moderator? || user.base_subscriber?
 
       user.badge_achievements_count.to_i < 4
     end

@@ -125,7 +125,7 @@ class RateLimitChecker
     user.trusted? ||
       user.auditable? ||
       user.super_moderator? ||
-      user.trusted_subscriber? ||
+      user.base_subscriber? ||
       user.badge_achievements_count.to_i > 6
   end
 

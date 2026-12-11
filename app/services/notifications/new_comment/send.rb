@@ -24,8 +24,9 @@ module Notifications
         recipient_ids = user_ids.to_a
         deliver_user_notifications(recipient_ids) if recipient_ids.any?
 
-        #Send enhanced push notification using UnifiedNotifier
-        send_push_notification(user_ids.to_a)
+        # Send enhanced push notification using UnifiedNotifier
+        send_push_notification(recipient_ids)
+
         return unless comment.commentable.organization_id
 
         Notification.create(
@@ -125,22 +126,6 @@ module Notifications
         return [] if comment.ancestry.blank?
 
         comment.ancestors.where(receive_notifications: true).pluck(:user_id)
-      end
-
-      def subscribed_user_ids
-        user_ids_for("all_comments")
-      end
-
-      def top_level_user_ids
-        return [] if comment.ancestry.present?
-
-        user_ids_for("top_level_comments")
-      end
-
-      def author_subscriber_user_ids
-        return [] if comment.user_id != comment.commentable.user_id
-
-        user_ids_for("only_author_comments")
       end
 
       # Each recipient gets the wording that fits them: a reply to their comment, a comment on their post,

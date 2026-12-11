@@ -262,4 +262,51 @@ RSpec.describe Notifications::Reactions::Send, type: :service do
       expect(native_comment_json).to eq(legacy_comment_json)
     end
   end
+
+  describe "push notifications" do
+    around do |example|
+      Time.use_zone("UTC") { example.run }
+    end
+
+    before do
+      create(:reaction, reactable: article, user: user3, created_at: 1.day.ago)
+      allow(PushNotifications::UnifiedNotifier).to receive(:call)
+    end
+
+    def pushed_payload_builder
+      builder = nil
+      expect(PushNotifications::UnifiedNotifier).to have_received(:call).once do |**args|
+        expect(args).to include(user_ids: [user.id], preference_key: :mobile_reaction_notifications)
+        builder = args[:payload_builder]
+      end
+      builder
+    end
+
+    it "pushes the latest reaction with its siblings via the native upsert", :aggregate_failures do
+      allow(Notifications).to receive(:reaction_upsert_sql).and_call_original
+
+      described_class.call(reaction_data(article_reaction), user)
+
+      expect(Notifications).to have_received(:reaction_upsert_sql)
+      builder = pushed_payload_builder
+      expect(builder.reaction).to eq(article_reaction)
+      expect(builder.aggregated_siblings.map { |sibling| sibling[:user][:id] }).to eq([user2.id, user3.id])
+    end
+
+    it "pushes the latest reaction with its siblings via the legacy fallback", :aggregate_failures do
+      allow(Notifications).to receive(:native_bulk_upsert_supported?).and_return(false)
+
+      described_class.call(reaction_data(article_reaction), user)
+
+      builder = pushed_payload_builder
+      expect(builder.reaction).to eq(article_reaction)
+      expect(builder.aggregated_siblings.size).to eq(2)
+    end
+
+    it "does not push to organizations" do
+      described_class.call(reaction_data(article_reaction), create(:organization))
+
+      expect(PushNotifications::UnifiedNotifier).not_to have_received(:call)
+    end
+  end
 end

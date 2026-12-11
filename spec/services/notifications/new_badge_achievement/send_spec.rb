@@ -67,4 +67,37 @@ RSpec.describe Notifications::NewBadgeAchievement::Send, type: :service do
       expect(native.json_data).to eq(legacy.json_data)
     end
   end
+
+  describe "push notifications" do
+    around do |example|
+      Time.use_zone("UTC") { example.run }
+    end
+
+    before { allow(PushNotifications::UnifiedNotifier).to receive(:call) }
+
+    it "pushes the badge to its user via the native insert" do
+      described_class.call(badge_achievement)
+
+      expect(PushNotifications::UnifiedNotifier).to have_received(:call).once.with(
+        hash_including(user_ids: [badge_achievement.user_id], preference_key: :mobile_badge_notifications),
+      )
+    end
+
+    it "pushes the badge to its user via the legacy fallback" do
+      allow(Notifications).to receive(:badge_achievement_insert_sql).and_return(nil)
+
+      described_class.call(badge_achievement)
+
+      expect(PushNotifications::UnifiedNotifier).to have_received(:call).once.with(
+        hash_including(user_ids: [badge_achievement.user_id], preference_key: :mobile_badge_notifications),
+      )
+    end
+
+    it "does not push again for a duplicate notification" do
+      described_class.call(badge_achievement)
+      described_class.call(badge_achievement)
+
+      expect(PushNotifications::UnifiedNotifier).to have_received(:call).once
+    end
+  end
 end

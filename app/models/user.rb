@@ -585,12 +585,6 @@ class User < ApplicationRecord
     super
   end
 
-  # CP++ that isn't a free trial (paid, or given by an admin): the trust and ranking benefits (spam checks, rate
-  # limits, scores) need this; a trial only unlocks the features
-  def trusted_subscriber?
-    base_subscriber? && !trial_subscription?
-  end
-
   def cached_base_subscriber?
     cached_role_names.include?("base_subscriber")
   end

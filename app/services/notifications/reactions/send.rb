@@ -60,6 +60,7 @@ module Notifications
         ))
           result = Notification.connection.exec_query(sql, "Notification Reaction Upsert")
           notification_id = result.rows.dig(0, 0).to_i
+          push_reaction_notification(sibling_rows, users_by_id) if receiver.is_a?(User)
           return Response.new(:saved, notification_id)
         end
 
@@ -198,6 +199,26 @@ module Notifications
             updated_at: recent_reaction.updated_at
           }
         }
+      end
+
+      # The native upsert path only has plain sibling rows, so rebuild what the push payload needs from them
+      def push_reaction_notification(sibling_rows, users_by_id)
+        latest_category, _created_at, _updated_at, latest_user_id = sibling_rows.first
+        recent_reaction = Reaction.public_category.find_by(
+          reactable_id: reaction.reactable_id,
+          reactable_type: reaction.reactable_type,
+          user_id: latest_user_id,
+          category: latest_category,
+        )
+        return unless recent_reaction
+
+        aggregated_siblings = sibling_rows.filter_map do |category, created_at, _row_updated_at, user_id|
+          user = users_by_id[user_id]
+          next unless user
+
+          { category: category, created_at: created_at, user: user_data(user) }
+        end
+        send_push_notification(receiver, recent_reaction, aggregated_siblings)
       end
 
       def send_push_notification(user, recent_reaction, aggregated_siblings)

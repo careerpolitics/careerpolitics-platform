@@ -69,8 +69,11 @@ RSpec.describe Notifications::NewFollower::Send, type: :service do
         described_class.call(payload)
       end
 
+      # Followers are loaded with only the columns notifications need; the one `users.*` lookup
+      # is the followed user loaded for the push notification
       user_selects = queries.select { |sql| sql.start_with?('SELECT "users".* FROM "users"') }
-      expect(user_selects.size).to eq(2)
+      expect(user_selects.size).to eq(1)
+      expect(queries).to include(a_string_starting_with('SELECT "users"."id", "users"."name"'))
 
       follow_select = queries.detect { |sql| sql.include?('FROM "follows"') }
       expect(follow_select).to include('"follows"."blocked" IN (')
@@ -220,6 +223,38 @@ RSpec.describe Notifications::NewFollower::Send, type: :service do
         expect(native_org.organization_id).to eq(organization.id)
         expect(native_org.user_id).to be_nil
       end
+    end
+  end
+
+  describe "push notifications" do
+    around do |example|
+      Time.use_zone("UTC") { example.run }
+    end
+
+    before { allow(PushNotifications::UnifiedNotifier).to receive(:call) }
+
+    it "pushes the new follower to the followed user via the native upsert" do
+      described_class.call(follow_data(follow))
+
+      expect(PushNotifications::UnifiedNotifier).to have_received(:call).once.with(
+        hash_including(user_ids: [user2.id], preference_key: :mobile_follower_notifications),
+      )
+    end
+
+    it "pushes the new follower to the followed user via the legacy fallback" do
+      allow(Notifications).to receive(:follower_upsert_sql).and_return(nil)
+
+      described_class.call(follow_data(follow))
+
+      expect(PushNotifications::UnifiedNotifier).to have_received(:call).once.with(
+        hash_including(user_ids: [user2.id], preference_key: :mobile_follower_notifications),
+      )
+    end
+
+    it "does not push for organization follows" do
+      described_class.call(follow_data(user.follow(organization)))
+
+      expect(PushNotifications::UnifiedNotifier).not_to have_received(:call)
     end
   end
 end

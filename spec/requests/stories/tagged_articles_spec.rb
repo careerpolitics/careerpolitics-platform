@@ -66,7 +66,8 @@ RSpec.describe "Stories::TaggedArticlesIndex" do
             expect(response.headers["Surrogate-Control"].split(", ")).to match_array(expected_surrogate_control_headers)
 
             # articles/139
-            expected_surrogate_key_headers = ["articles/#{Article.last.id} tags/#{tag.id} tag-#{tag.name}-home"]
+            expected_surrogate_key_headers =
+              ["articles/#{Article.last.id} tags/#{tag.id} tag-#{tag.name}-home tag-#{tag.name}-jobs-tests"]
             expect(response.headers["Surrogate-Key"].split(", ")).to match_array(expected_surrogate_key_headers)
           end
 

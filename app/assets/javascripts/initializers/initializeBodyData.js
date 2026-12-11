@@ -83,7 +83,7 @@ function fetchBaseData() {
           }
         }
 
-        const isForemWebview = navigator.userAgent === 'ForemWebView/1';
+        const isForemWebview = /ForemWebView/.test(navigator.userAgent);
         let isEmbeddedFrame = Boolean(window.frameElement);
         if (!isEmbeddedFrame) {
           try {
@@ -116,6 +116,9 @@ function fetchBaseData() {
         delete document.body.dataset.user;
         delete document.body.dataset.creator;
         browserStoreCache('remove');
+        // Signed out: follow the device's light/dark setting
+        applySignedOutColorMode();
+        watchColorModeChanges();
       }
     });
 }

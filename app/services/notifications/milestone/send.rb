@@ -18,12 +18,9 @@ module Notifications
       def call
         return unless should_send_milestone?
 
-        create_notification(user_id: article.user_id)
-
-        # send push notification to article author
-        send_push_notification(article.user_id)
-
-        return unless article.organization_id
+        user_gif_id = Constants::RandomGifs::IDS.sample
+        org_gif_id = article.organization_id ? Constants::RandomGifs::IDS.sample : nil
+        action = "Milestone::#{type}::#{@next_milestone}"
 
         if (sql = Notifications.milestone_insert_sql(
           article: article,
@@ -38,10 +35,12 @@ module Notifications
               Notification.schedule_cleanup_for(article.user_id)
             end
           end
-          return
+        else
+          legacy_create_notifications(user_gif_id: user_gif_id, org_gif_id: org_gif_id)
         end
 
-        legacy_create_notifications(user_gif_id: user_gif_id, org_gif_id: org_gif_id)
+        # send push notification to article author
+        send_push_notification(article.user_id)
       end
 
       private
