@@ -26,10 +26,6 @@ module Notifications
         notification
       end
 
-      private
-
-      attr_reader :badge_achievement
-
       def json_data
         description = badge_achievement.include_default_description ? badge_achievement.badge.description : nil
         {

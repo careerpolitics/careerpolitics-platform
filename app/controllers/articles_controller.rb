@@ -3,7 +3,8 @@ class ArticlesController < ApplicationController
 
   # NOTE: It seems quite odd to not authenticate the user for the :new action.
   before_action :authenticate_user!, except: %i[feed new short_link]
-  before_action :set_article, only: %i[edit manage update destroy stats admin_unpublish admin_featured_toggle]
+  before_action :set_article, only: %i[edit manage update destroy stats admin_unpublish admin_featured_toggle
+                                       admin_mark_as_spam admin_unmark_as_spam]
   # NOTE: Consider pushing this check into the associated Policy.  We could choose to raise a
   #       different error which we could then rescue as part of our exception handling.
   before_action :check_suspended, only: %i[new create update edit manage destroy delete_confirm]
@@ -33,7 +34,7 @@ class ArticlesController < ApplicationController
     #              do with a comment.
     skip_authorization
 
-    @articles = Article.feed.select(:cached_user_name).order(published_at: :desc).page(params[:page].to_i).per(12)
+    @articles = Article.feed.select(:cached_user_name).order(published_at: :desc).page(page_number_param).per(12)
     @latest = request.path == latest_feed_path
 
     @organization = custom_domain_org
@@ -236,7 +237,11 @@ class ArticlesController < ApplicationController
 
   def stats
     authorize @article
-    @organization_id = @article.organization_id
+    if @article.organization_id && current_user.org_member?(@article.organization_id)
+      @organization_id = @article.organization_id
+    end
+    return unless @article.ever_published?
+
     @reactions = @article.reactions.public_category.order(created_at: :desc).limit(500).includes(:user)
     # Gems are stored on the article itself rather than as Reactions, so they
     # are surfaced separately in the Reaction History.
@@ -257,6 +262,34 @@ class ArticlesController < ApplicationController
         content: "#{current_user.username} unpublished post with ID #{@article.id}",
         author: current_user,
       )
+
+      render json: { message: "success", path: @article.current_state_path }, status: :ok
+    else
+      render json: { message: @article.errors.full_messages }, status: :unprocessable_entity
+    end
+  end
+
+  def admin_mark_as_spam
+    authorize @article
+
+    result = Articles::MarkAsSpam.call(current_user, @article)
+
+    if result.success
+      record_spam_moderation(reason: "mark_article_as_spam",
+                             content: "#{current_user.username} marked post with ID #{@article.id} as spam")
+
+      render json: { message: "success", path: @article.current_state_path }, status: :ok
+    else
+      render json: { message: @article.errors.full_messages }, status: :unprocessable_entity
+    end
+  end
+
+  def admin_unmark_as_spam
+    authorize @article
+
+    if @article.update(marked_as_spam_at: nil)
+      record_spam_moderation(reason: "unmark_article_as_spam",
+                             content: "#{current_user.username} removed the spam mark from post with ID #{@article.id}")
 
       render json: { message: "success", path: @article.current_state_path }, status: :ok
     else
@@ -350,16 +383,44 @@ class ArticlesController < ApplicationController
   end
 
   def serialize_rss_feed_natively(allowed_tags:, allowed_attributes:, scrubber:)
-    descriptions = helpers.feed_item_descriptions(
-      @articles,
-      tags: allowed_tags,
-      attributes: allowed_attributes,
+    descriptions = native_feed_item_descriptions(
+      allowed_tags: allowed_tags,
+      allowed_attributes: allowed_attributes,
       scrubber: scrubber,
     )
     items_flat = native_rss_items_flat(descriptions)
     return unless items_flat
 
     ForemNative.serialize_rss_feed_xml(native_rss_channel_fields, items_flat)
+  end
+
+  def native_feed_item_descriptions(allowed_tags:, allowed_attributes:, scrubber:)
+    descriptions = {}
+    fallback_articles = nil
+
+    @articles.each do |article|
+      html = article.processed_html.to_s
+      if html.empty?
+        descriptions[article.id] = ""
+      elsif (sanitized = ForemNative.sanitize_feed_html(html))
+        descriptions[article.id] = sanitized
+      else
+        (fallback_articles ||= []) << article
+      end
+    end
+
+    if fallback_articles
+      descriptions.merge!(
+        helpers.feed_item_descriptions(
+          fallback_articles,
+          tags: allowed_tags,
+          attributes: allowed_attributes,
+          scrubber: scrubber,
+        ),
+      )
+    end
+
+    descriptions
   end
 
   def native_rss_channel_fields
@@ -430,6 +491,12 @@ class ArticlesController < ApplicationController
       idx += 8
     end
     items_flat
+  end
+
+  def record_spam_moderation(reason:, content:)
+    Audit::Logger.log(:moderator, current_user,
+                      { "controller" => controller_name, "action" => action_name, "article_id" => @article.id })
+    Note.create(noteable: @article.user, reason: reason, content: content, author: current_user)
   end
 
   def set_article

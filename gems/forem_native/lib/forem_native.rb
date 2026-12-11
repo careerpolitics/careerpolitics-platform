@@ -10,7 +10,23 @@ require_relative "forem_native/builder"
 # (`forem_native/{arm64-darwin,x86_64-darwin,x86_64-linux,aarch64-linux}/forem_native.{so,bundle}`),
 # and automatically compiles via `cargo` on first load if neither is staged yet.
 module ForemNative
-  LATEST_NATIVE_SYMBOL = :article_activity_recompute_sql
+  LATEST_NATIVE_SYMBOL = :embed_html_sanitize_and_wrap
+
+  # Lightweight wrapper for JSON already serialized by a ForemNative streaming kernel
+  # so helpers like `ApplicationHelper#structured_data_json` can emit it verbatim without
+  # re-encoding, while plain String inputs continue to be JSON-quoted as strings.
+  class PreEncodedJson
+    attr_reader :json
+
+    def initialize(json)
+      @json = json
+    end
+
+    def to_s
+      @json
+    end
+    alias to_str to_s
+  end
   PROFILE_AVATAR_PALETTE_KEYS = %i[bg halo sparkle shadow body shirt trim accent cheek].freeze
   PROFILE_AVATAR_STYLE_KEYS = %i[
     backdrop outfit arm head topper eyes accessory cheeks mouth
@@ -899,6 +915,28 @@ module ForemNative
       return unless html.instance_of?(String) && html.encoding == Encoding::UTF_8
 
       Native.extract_mentioned_usernames(html)
+    end
+
+    # Extracts decoded `src` strings (or `nil` when an `<img>` lacks `src`) for every `<img>`
+    # outside Liquid tag containers on canonical HTML fragments, matching
+    # `Articles::EnrichImageAttributes.extract_enrichable_images`.
+    def extract_enrichable_image_srcs(html)
+      return [] if html.nil?
+      return unless Native.respond_to?(:extract_enrichable_image_srcs)
+      return unless html.instance_of?(String) && html.encoding == Encoding::UTF_8
+
+      Native.extract_enrichable_image_srcs(html)
+    end
+
+    # Applies `[width, height, animated]` tuples to enrichable `<img>` elements (outside Liquid
+    # tag containers) in a single streaming pass over canonical HTML fragments, matching
+    # `Articles::EnrichImageAttributes`.
+    def enrich_html_image_attributes(html, enrichments)
+      return unless Native.respond_to?(:enrich_html_image_attributes)
+      return unless html.instance_of?(String) && html.encoding == Encoding::UTF_8
+      return unless enrichments.is_a?(Array)
+
+      Native.enrich_html_image_attributes(html, enrichments)
     end
 
     # Scrubs unsafe `href`/`src` URIs and adds `target="_blank"` + `rel="noopener noreferrer"`
@@ -2676,6 +2714,170 @@ module ForemNative
       )
     end
 
+    # Tier 1: Single-pass streaming JSON serializer for `Notifications::Reactions::Send#reaction_json_data`.
+    # Accepts deduplicated reactor `users_flat` (stride 7), `siblings_flat` (stride 4),
+    # `recent_updated_sec`/`recent_updated_ms`, and `reactable_fields` (len 5).
+    def serialize_reaction_notification_json(users_flat, siblings_flat, recent_updated_sec, recent_updated_ms,
+                                             reactable_fields)
+      return unless Native.respond_to?(:serialize_reaction_notification_json)
+      return unless users_flat.is_a?(Array) && siblings_flat.is_a?(Array) && reactable_fields.is_a?(Array)
+
+      Native.serialize_reaction_notification_json(
+        users_flat, siblings_flat, recent_updated_sec, recent_updated_ms, reactable_fields
+      )
+    end
+
+    # Tier 2: Fused single-pass reaction notification JSON serializer + atomic PostgreSQL
+    # `INSERT ... ON CONFLICT DO UPDATE ... RETURNING "id"` SQL builder that preserves `read`
+    # unless `aggregated_siblings` grew.
+    def build_reaction_notification_upsert_sql(receiver_type, receiver_id, subforem_id,
+                                               users_flat, siblings_flat,
+                                               recent_updated_sec, recent_updated_ms,
+                                               reactable_fields, now_sec, now_usec)
+      return unless Native.respond_to?(:build_reaction_notification_upsert_sql)
+      return unless utf8_compatible_string?(receiver_type) && valid_i64_integer?(receiver_id)
+      return unless users_flat.is_a?(Array) && siblings_flat.is_a?(Array) && reactable_fields.is_a?(Array)
+      return unless valid_i64_integer?(now_sec) && valid_i64_integer?(now_usec)
+
+      Native.build_reaction_notification_upsert_sql(
+        receiver_type, receiver_id, subforem_id,
+        users_flat, siblings_flat,
+        recent_updated_sec, recent_updated_ms,
+        reactable_fields, now_sec, now_usec
+      )
+    end
+
+    # Tier 1: Single-pass streaming JSON serializer for `Notifications::NewComment::Send`.
+    # Matches `ActiveSupport::JSON.encode({ user: user_data(...), comment: comment_data(...) })`.
+    def serialize_comment_notification_json(user_fields, comment_fields, ancestors_flat)
+      return unless Native.respond_to?(:serialize_comment_notification_json)
+      return unless user_fields.is_a?(Array) && comment_fields.is_a?(Array) && ancestors_flat.is_a?(Array)
+
+      Native.serialize_comment_notification_json(user_fields, comment_fields, ancestors_flat)
+    end
+
+    # Tier 2: Fused single-pass comment notification JSON serializer + PostgreSQL `unnest`
+    # bulk upsert SQL builder (`action IS NULL`) in a single FFI call.
+    def build_comment_notification_bulk_upsert_sql(user_ids, notifiable_type, subforem_id,
+                                                   user_fields, comment_fields, ancestors_flat,
+                                                   now_sec, now_usec, returning_id: false)
+      return unless Native.respond_to?(:build_comment_notification_bulk_upsert_sql)
+      return unless user_ids.is_a?(Array) && utf8_compatible_string?(notifiable_type)
+      return unless user_fields.is_a?(Array) && comment_fields.is_a?(Array) && ancestors_flat.is_a?(Array)
+      return unless valid_i64_integer?(now_sec) && valid_i64_integer?(now_usec)
+
+      Native.build_comment_notification_bulk_upsert_sql(
+        user_ids, notifiable_type, subforem_id,
+        user_fields, comment_fields, ancestors_flat,
+        now_sec, now_usec, returning_id ? true : false
+      )
+    end
+
+    # Tier 1: Single-pass streaming JSON serializer for `Notifications::NewFollower::Send`.
+    # Matches `ActiveSupport::JSON.encode({ user: user_data(...), aggregated_siblings: [...] })`.
+    def serialize_follower_notification_json(users_flat, primary_user_idx, sibling_count)
+      return unless Native.respond_to?(:serialize_follower_notification_json)
+      return unless users_flat.is_a?(Array) &&
+        valid_i64_integer?(primary_user_idx) && valid_i64_integer?(sibling_count)
+
+      Native.serialize_follower_notification_json(users_flat, primary_user_idx, sibling_count)
+    end
+
+    # Tier 2: Fused single-pass follower notification JSON serializer + atomic PostgreSQL CTE
+    # (`UPDATE` existing `Follow` notification or `INSERT` if absent, embedding `json_data` once).
+    def build_follower_notification_upsert_sql(receiver_type, receiver_id, notifiable_id, is_read,
+                                               users_flat, primary_user_idx, sibling_count,
+                                               now_sec, now_usec)
+      return unless Native.respond_to?(:build_follower_notification_upsert_sql)
+      return unless utf8_compatible_string?(receiver_type) &&
+        valid_i64_integer?(receiver_id) && valid_i64_integer?(notifiable_id)
+      return unless users_flat.is_a?(Array) &&
+        valid_i64_integer?(primary_user_idx) && valid_i64_integer?(sibling_count)
+      return unless valid_i64_integer?(now_sec) && valid_i64_integer?(now_usec)
+
+      Native.build_follower_notification_upsert_sql(
+        receiver_type, receiver_id, notifiable_id, is_read ? true : false,
+        users_flat, primary_user_idx, sibling_count, now_sec, now_usec
+      )
+    end
+
+    # Tier 2: Fused single-pass Article mention notification JSON serializer + PostgreSQL
+    # `INSERT ... ON CONFLICT DO NOTHING RETURNING id` SQL builder for `Notifications::NewMention::Send`.
+    def build_article_mention_notification_insert_sql(user_id, mention_id, subforem_id,
+                                                      user_fields, article_fields,
+                                                      now_sec, now_usec)
+      return unless Native.respond_to?(:build_article_mention_notification_insert_sql)
+      return unless valid_i64_integer?(user_id) && valid_i64_integer?(mention_id)
+      return unless user_fields.is_a?(Array) && article_fields.is_a?(Array)
+      return unless valid_i64_integer?(now_sec) && valid_i64_integer?(now_usec)
+
+      Native.build_article_mention_notification_insert_sql(
+        user_id, mention_id, subforem_id, user_fields, article_fields, now_sec, now_usec
+      )
+    end
+
+    # Tier 2: Fused single-pass Comment mention notification JSON serializer + PostgreSQL
+    # `INSERT ... ON CONFLICT DO NOTHING RETURNING id` SQL builder for `Notifications::NewMention::Send`.
+    def build_comment_mention_notification_insert_sql(user_id, mention_id, subforem_id,
+                                                      user_fields, comment_fields, ancestors_flat,
+                                                      now_sec, now_usec)
+      return unless Native.respond_to?(:build_comment_mention_notification_insert_sql)
+      return unless valid_i64_integer?(user_id) && valid_i64_integer?(mention_id)
+      return unless user_fields.is_a?(Array) && comment_fields.is_a?(Array) && ancestors_flat.is_a?(Array)
+      return unless valid_i64_integer?(now_sec) && valid_i64_integer?(now_usec)
+
+      Native.build_comment_mention_notification_insert_sql(
+        user_id, mention_id, subforem_id, user_fields, comment_fields, ancestors_flat, now_sec, now_usec
+      )
+    end
+
+    # Tier 1: Single-pass streaming JSON serializer for `Notifications::Milestone::Send`.
+    # Matches `ActiveSupport::JSON.encode({ article: article_data(...), gif_id: gif_id })`.
+    def serialize_milestone_notification_json(article_fields, gif_id)
+      return unless Native.respond_to?(:serialize_milestone_notification_json)
+      return unless article_fields.is_a?(Array) && utf8_compatible_string?(gif_id)
+
+      Native.serialize_milestone_notification_json(article_fields, gif_id)
+    end
+
+    # Tier 2: Fused single-pass milestone notification JSON serializer + single multi-row SQL
+    # `INSERT` (collapsing user + optional organization milestone inserts into one round-trip).
+    def build_milestone_notification_insert_sql(user_id, organization_id, action, article_fields,
+                                                user_gif_id, org_gif_id, now_sec, now_usec)
+      return unless Native.respond_to?(:build_milestone_notification_insert_sql)
+      return unless valid_i64_integer?(user_id) && utf8_compatible_string?(action)
+      return unless article_fields.is_a?(Array) && utf8_compatible_string?(user_gif_id)
+      return unless org_gif_id.nil? || utf8_compatible_string?(org_gif_id)
+      return unless valid_i64_integer?(now_sec) && valid_i64_integer?(now_usec)
+
+      Native.build_milestone_notification_insert_sql(
+        user_id, organization_id, action, article_fields, user_gif_id, org_gif_id, now_sec, now_usec
+      )
+    end
+
+    # Tier 1: Single-pass streaming JSON serializer for `Notifications::NewBadgeAchievement::Send`.
+    def serialize_badge_achievement_notification_json(user_fields, badge_fields)
+      return unless Native.respond_to?(:serialize_badge_achievement_notification_json)
+      return unless user_fields.is_a?(Array) && badge_fields.is_a?(Array)
+
+      Native.serialize_badge_achievement_notification_json(user_fields, badge_fields)
+    end
+
+    # Tier 2: Fused single-pass badge achievement notification JSON serializer + PostgreSQL
+    # `INSERT ... ON CONFLICT DO NOTHING RETURNING ...` SQL builder.
+    def build_badge_achievement_notification_insert_sql(user_id, badge_achievement_id,
+                                                        user_fields, badge_fields,
+                                                        now_sec, now_usec)
+      return unless Native.respond_to?(:build_badge_achievement_notification_insert_sql)
+      return unless valid_i64_integer?(user_id) && valid_i64_integer?(badge_achievement_id)
+      return unless user_fields.is_a?(Array) && badge_fields.is_a?(Array)
+      return unless valid_i64_integer?(now_sec) && valid_i64_integer?(now_usec)
+
+      Native.build_badge_achievement_notification_insert_sql(
+        user_id, badge_achievement_id, user_fields, badge_fields, now_sec, now_usec
+      )
+    end
+
     # Tier 1: folds `ArticleActivity` aggregate rows into the encoded `daily_*` jsonb documents.
     # Returns `[page_views_json, reactions_json, comments_json, referrers_json,
     # total_page_views, total_reactions, total_comments]`, or nil outside the fast-path domain.
@@ -2695,10 +2897,447 @@ module ForemNative
       Native.article_activity_recompute_sql(id, page_view_rows, reaction_rows, comment_rows, now_sec, now_usec)
     end
 
+    # Tier 2: the single aggregate `SELECT` behind `Article#update_score`. Returns nil
+    # for non-Integer ids or category slugs outside `[a-z0-9_]+`.
+    def article_score_aggregates_sql(article_id, user_id, organization_id, privileged_categories)
+      return unless Native.respond_to?(:article_score_aggregates_sql)
+      return unless valid_i64_integer?(article_id) && valid_i64_integer?(user_id)
+      return unless organization_id.nil? || valid_i64_integer?(organization_id)
+      return unless privileged_categories.is_a?(Array) && privileged_categories.all? { |c| c.instance_of?(String) }
+
+      Native.article_score_aggregates_sql(article_id, user_id, organization_id, privileged_categories)
+    end
+
+    # Tier 2: `[score, comment_score]` for `Article#update_score` from its 16 flat
+    # inputs. Returns nil outside the exact-arithmetic domain (non-finite floats,
+    # magnitudes over 2**40, nil max scores, negative badge sums, ...).
+    def article_update_score(inputs)
+      return unless Native.respond_to?(:article_update_score)
+      return unless inputs.is_a?(Array) && inputs.size == 16
+
+      Native.article_update_score(inputs)
+    end
+
+    # Tier 1: `BlackBox.article_hotness_score` for a published article. Times are
+    # integer nanoseconds since the epoch; `now_ns` must come from a UTC zone.
+    def article_hotness_score(published_at_ns, crossposted_at_ns, now_ns, our_epoch, score, comment_score, featured,
+                              favorited, cached_tag_list)
+      return unless Native.respond_to?(:article_hotness_score)
+      return unless cached_tag_list.nil? || cached_tag_list.instance_of?(String)
+
+      Native.article_hotness_score(published_at_ns, crossposted_at_ns, now_ns, our_epoch, score, comment_score,
+                                   featured, favorited, cached_tag_list)
+    end
+
+    # Tier 1: Streams Schema.org `Person` JSON-LD matching `StoriesController#set_user_json_ld`
+    # (including `.compact_blank` semantics). Returns nil outside the fast UTF-8 / ASCII-blank
+    # domain so callers can fall back to the legacy Hash + `structured_data_json` path.
+    def serialize_user_json_ld(url, twitter_username, github_username, website_url, image, name, description,
+                               escape_html_entities: true)
+      return unless Native.respond_to?(:serialize_user_json_ld)
+
+      Native.serialize_user_json_ld(url, twitter_username, github_username, website_url, image, name, description,
+                                    escape_html_entities ? true : false)
+    end
+
+    # Tier 1: Streams Schema.org `Organization` JSON-LD matching
+    # `StoriesController#set_organization_json_ld`.
+    def serialize_organization_json_ld(url, image, name, description, escape_html_entities: true)
+      return unless Native.respond_to?(:serialize_organization_json_ld)
+
+      Native.serialize_organization_json_ld(url, image, name, description, escape_html_entities ? true : false)
+    end
+
+    # Tier 2: Single-pass streaming Schema.org `Article` (+ optional `DiscussionForumPosting`
+    # and nested `Comment` threads) JSON-LD matching `StoriesController#build_article_json_ld`
+    # + `ApplicationHelper#structured_data_json`. Returns nil outside the fast domain (non-UTC
+    # timestamps, non-numeric ancestry, non-UTF-8 strings) so callers fall back transparently.
+    def serialize_article_json_ld(article_fields, root_comments = nil, reply_comments = nil,
+                                  escape_html_entities: true)
+      return unless Native.respond_to?(:serialize_article_json_ld)
+      return unless article_fields.is_a?(Array) && article_fields.size == 13
+
+      Native.serialize_article_json_ld(article_fields, root_comments, reply_comments,
+                                       escape_html_entities ? true : false)
+    end
+
+    # Case-insensitively checks whether `text` contains any literal term in `terms`.
+    # Returns `true`/`false`, or `nil` when any term is non-ASCII or `text` contains
+    # Unicode characters that Ruby Onigmo `/i` folds to ASCII.
+    def spam_text_matches_any_term_ci(text, terms)
+      return unless Native.respond_to?(:spam_text_matches_any_term_ci)
+      return false if text.nil?
+      return unless utf8_compatible_string?(text) && terms.is_a?(Array)
+
+      Native.spam_text_matches_any_term_ci(text, terms)
+    end
+
+    # Detects mathematical/fullwidth/circled alphanumeric characters or adjacent
+    # mixed-script Latin and Cyrillic/Greek homoglyphs in a single pass.
+    def spam_unicode_obfuscated(text)
+      return unless Native.respond_to?(:spam_unicode_obfuscated)
+      return false if text.nil?
+      return unless utf8_compatible_string?(text)
+
+      Native.spam_unicode_obfuscated(text)
+    end
+
+    # Strips zero-width characters and maps Cyrillic/Greek confusables to ASCII in one pass,
+    # returning the original `String` with zero allocations for non-blank ASCII input and
+    # `nil` when NFKC-decomposable characters require Ruby's `unicode_normalize(:nfkc)`.
+    def spam_normalize_obfuscated_text(text)
+      return unless Native.respond_to?(:spam_normalize_obfuscated_text)
+      return "" if text.nil?
+      return unless utf8_compatible_string?(text)
+
+      Native.spam_normalize_obfuscated_text(text)
+    end
+
+    # Extracts the host of the first `<a href="...">` link in `html` (preserving case).
+    # Returns a host `String`, `false` when definitively no host exists, or `nil` to defer
+    # out-of-domain URIs to Ruby's `URI.parse`.
+    def spam_extract_first_html_link_domain(html)
+      return unless Native.respond_to?(:spam_extract_first_html_link_domain)
+      return false if html.nil?
+      return unless utf8_compatible_string?(html)
+
+      Native.spam_extract_first_html_link_domain(html)
+    end
+
+    # Extracts up to `limit` unique lowercased link hosts from `<a ... href="...">` tags.
+    # Returns an `Array<String>`, or `nil` to defer ambiguous tags or out-of-domain URIs to Ruby.
+    def spam_extract_html_link_domains(html, limit = 25)
+      return unless Native.respond_to?(:spam_extract_html_link_domains)
+      return [] if html.nil?
+      return unless utf8_compatible_string?(html) && valid_i64_integer?(limit)
+
+      Native.spam_extract_html_link_domains(html, limit)
+    end
+
+    # Single-pass fused phishing/impersonation/shortener/linked-signup detector backing
+    # `Spam::Handler.text_has_phishing_or_signup_cues?`. Returns `true`/`false`, or `nil`
+    # when NFKC-decomposable or ASCII-folding Unicode characters require Ruby fallback.
+    def spam_text_has_phishing_or_signup_cues(text, html = nil)
+      return unless Native.respond_to?(:spam_text_has_phishing_or_signup_cues)
+      return false if text.nil?
+      return unless utf8_compatible_string?(text)
+      return unless html.nil? || utf8_compatible_string?(html)
+
+      Native.spam_text_has_phishing_or_signup_cues(text, html)
+    end
+
+    # Single-pass fused profile spam trigger term and impersonation detector backing
+    # `Spam::Handler.profile_spam_trigger_term_match?`. Returns `true`/`false`, or `nil`
+    # when NFKC-decomposable or ASCII-folding Unicode characters require Ruby fallback.
+    def spam_profile_trigger_term_match(text)
+      return unless Native.respond_to?(:spam_profile_trigger_term_match)
+      return false if text.nil?
+      return unless utf8_compatible_string?(text)
+
+      Native.spam_profile_trigger_term_match(text)
+    end
+
+    # Zero-allocation path exclusion check backing `AgentPages::Config.excluded_path?`.
+    def agent_pages_excluded_path(path)
+      return unless Native.respond_to?(:agent_pages_excluded_path)
+      return true if path.nil?
+      return unless utf8_compatible_string?(path)
+
+      Native.agent_pages_excluded_path(path)
+    end
+
+    # Single-pass code-fence and inline-code aware Liquid tag rewriter backing
+    # `AgentPages::HtmlConverter.simplify_liquid_tags`. Returns the original String
+    # with zero allocations when no `{%` is present, or `nil` on out-of-domain inputs.
+    def agent_pages_simplify_liquid_tags(markdown)
+      return unless Native.respond_to?(:agent_pages_simplify_liquid_tags)
+      return unless utf8_compatible_string?(markdown)
+
+      Native.agent_pages_simplify_liquid_tags(markdown)
+    end
+
+    # Single-pass Markdown whitespace and newline normalizer backing
+    # `AgentPages::HtmlConverter.tidy_markdown`.
+    def agent_pages_tidy_markdown(markdown)
+      return unless Native.respond_to?(:agent_pages_tidy_markdown)
+      return unless utf8_compatible_string?(markdown)
+
+      Native.agent_pages_tidy_markdown(markdown)
+    end
+
+    # Fused single-FFI Liquid tag simplification + Markdown tidying kernel backing
+    # `AgentPages::HtmlConverter.normalize_article_markdown`.
+    def agent_pages_normalize_markdown_body(markdown)
+      return unless Native.respond_to?(:agent_pages_normalize_markdown_body)
+      return unless utf8_compatible_string?(markdown)
+
+      Native.agent_pages_normalize_markdown_body(markdown)
+    end
+
+    # Single-pass block/fence-aware Markdown ad inserter backing
+    # `AgentPages::MarkdownInserter#insert`.
+    def agent_pages_insert_markdown_ad(body_markdown, ad_block, target_paragraph)
+      return unless Native.respond_to?(:agent_pages_insert_markdown_ad)
+      return unless utf8_compatible_string?(body_markdown) && utf8_compatible_string?(ad_block)
+      return unless valid_i64_integer?(target_paragraph)
+
+      Native.agent_pages_insert_markdown_ad(body_markdown, ad_block, target_paragraph)
+    end
+
+    # Zero-Nokogiri top-level `<p>` scanner and HTML ad splicer backing
+    # `AgentPages::SlimHtmlRenderer#insert_ad_html`. Returns `nil` for ambiguous
+    # or out-of-domain HTML so the caller transparently falls back to `Nokogiri::HTML5`.
+    def agent_pages_insert_html_ad(body_html, ad_html, target_paragraph)
+      return unless Native.respond_to?(:agent_pages_insert_html_ad)
+      return unless utf8_compatible_string?(body_html) && utf8_compatible_string?(ad_html)
+      return unless valid_i64_integer?(target_paragraph)
+
+      Native.agent_pages_insert_html_ad(body_html, ad_html, target_paragraph)
+    end
+
+    # Tier 1: Zero-allocation leftmost-longest-first matcher for all 62 built-in AI
+    # agents in `AgentPages::AgentRegistry.match_user_agent`. Returns the canonical
+    # token String on match, `false` when definitively not a built-in agent, or `nil`
+    # on non-ASCII/non-String inputs so Ruby's Onigmo regex handles Unicode folding.
+    def agent_pages_match_user_agent(user_agent)
+      return unless Native.respond_to?(:agent_pages_match_user_agent)
+      return unless utf8_compatible_string?(user_agent)
+
+      Native.agent_pages_match_user_agent(user_agent)
+    end
+
+    # Tier 1: Single-pass HTML5 allowlist sanitizer + strict `href`/`src` URL scheme
+    # scrubber matching `AgentPages::SlimHtmlRenderer#sanitize_slim_html`. Eliminates
+    # both `Rails::HTML5::SafeListSanitizer` and `Nokogiri::HTML5.fragment` DOM parses.
+    # Returns `nil` for `<pre>` or out-of-domain HTML/URIs so Ruby falls back cleanly.
+    def agent_pages_sanitize_ad_html(html)
+      return unless Native.respond_to?(:agent_pages_sanitize_ad_html)
+      return unless utf8_compatible_string?(html)
+
+      Native.agent_pages_sanitize_ad_html(html)
+    end
+
+    # Tier 2: Single-pass HTML5 document assembler + ad splicer backing
+    # `AgentPages::SlimHtmlRenderer#render`. Returns `nil` if ad insertion or payload
+    # types fall outside the fast-path domain so Ruby falls back cleanly.
+    def agent_pages_render_slim_html_document(payload)
+      return unless Native.respond_to?(:agent_pages_render_slim_html_document)
+      return unless payload.is_a?(Array) && payload.length == 14
+
+      Native.agent_pages_render_slim_html_document(payload)
+    end
+
+    # Tier 1: Strips `.highlight__panel` elements matching `Article#plain_html` without
+    # constructing a `Nokogiri::HTML.fragment` DOM tree. Returns the original String when
+    # `"highlight__panel"` is absent, or `nil` for out-of-domain HTML so Ruby falls back.
+    def strip_highlight_panels(html)
+      return unless Native.respond_to?(:strip_highlight_panels)
+      return unless utf8_compatible_string?(html)
+
+      Native.strip_highlight_panels(html)
+    end
+
+    # Tier 2: Single-pass fused `.highlight__panel` stripper and RSS feed HTML5 allowlist
+    # sanitizer matching `sanitize(article.plain_html, scrubber: FeedMarkdownScrubber.new)`.
+    # Returns `nil` for out-of-domain HTML so callers transparently fall back to Ruby.
+    def sanitize_feed_html(html)
+      return unless Native.respond_to?(:sanitize_feed_html)
+      return unless utf8_compatible_string?(html)
+
+      Native.sanitize_feed_html(html)
+    end
+
+    # Tier 1: General-purpose single-pass HTML5 allowlist sanitizer matching
+    # `Rails::HTML5::SafeListSanitizer.new.sanitize(html, tags:, attributes:)`.
+    # Returns `nil` for out-of-domain HTML so callers transparently fall back to Ruby.
+    def sanitize_html_allowlist(html, tags, attributes)
+      return unless Native.respond_to?(:sanitize_html_allowlist)
+      return unless utf8_compatible_string?(html) && tags.is_a?(Array) && attributes.is_a?(Array)
+
+      Native.sanitize_html_allowlist(html, tags, attributes)
+    end
+
+    # Tier 2: Single-pass HTML5 sanitizer matching
+    # `ActionController::Base.helpers.sanitize(html, scrubber: RenderedMarkdownScrubber.new)`.
+    # Returns `nil` for out-of-domain HTML so callers transparently fall back to Ruby.
+    def sanitize_rendered_markdown(html)
+      return unless Native.respond_to?(:sanitize_rendered_markdown)
+      return unless utf8_compatible_string?(html)
+
+      Native.sanitize_rendered_markdown(html)
+    end
+
+    # Tier 2: Single-pass HTML5 sanitizer matching
+    # `ActionController::Base.helpers.sanitize(html, scrubber: DetailsTag::EmbedFriendlyScrubber.new)`.
+    # Returns `nil` for out-of-domain HTML so callers transparently fall back to Ruby.
+    def sanitize_embed_friendly_markdown(html)
+      return unless Native.respond_to?(:sanitize_embed_friendly_markdown)
+      return unless utf8_compatible_string?(html)
+
+      Native.sanitize_embed_friendly_markdown(html)
+    end
+
+    # Tier 2: Single-pass HTML5 sanitizer matching `AgentSessionRenderers::MarkdownRenderer`'s
+    # fixed `Rails::HTML5::SafeListSanitizer` allowlist without per-call array marshaling.
+    # Returns `nil` for out-of-domain HTML so callers transparently fall back to Ruby.
+    def sanitize_transcript_html(html)
+      return unless Native.respond_to?(:sanitize_transcript_html)
+      return unless utf8_compatible_string?(html)
+
+      Native.sanitize_transcript_html(html)
+    end
+
+    # Tier 1: Strips leading `https://`, `http://`, and `/www./` (when `www.` is present)
+    # and truncates to 37 characters when no space is present, matching `Comment#strip_url`.
+    # Returns `nil` for non-UTF-8 inputs so callers transparently fall back to Ruby.
+    def shorten_comment_url_text(url)
+      return unless Native.respond_to?(:shorten_comment_url_text)
+      return unless utf8_compatible_html_string?(url)
+
+      Native.shorten_comment_url_text(url)
+    end
+
+    # Tier 2: Single-pass HTML fragment scanner matching `Comment#shorten_urls!`,
+    # shortening URL link text inside `<a>` elements without constructing a Nokogiri DOM.
+    # Returns `nil` for non-canonical HTML so `Comment#shorten_urls!` falls back to Nokogiri.
+    def shorten_comment_urls(html)
+      return unless Native.respond_to?(:shorten_comment_urls)
+      return unless utf8_compatible_html_string?(html)
+
+      Native.shorten_comment_urls(html)
+    end
+
+    # Tier 2: Zero-allocation early-exit content check matching `Comment#body_has_content`,
+    # returning `true` on the first media tag or visible non-whitespace character, `false`
+    # when only whitespace and non-media tags are present, or `nil` when entities/comments/
+    # rawtext require Ruby's `strip_tags` + `CGI.unescapeHTML`.
+    def comment_html_has_content(html)
+      return unless Native.respond_to?(:comment_html_has_content)
+      return unless utf8_compatible_html_string?(html)
+
+      Native.comment_html_has_content(html)
+    end
+
+    # Tier 2: Zero-allocation `.mentioned-user` element counter matching
+    # `Nokogiri::HTML(html).css(".mentioned-user").size` for `Article` and `Comment`
+    # mention rate-limit validations. Returns `nil` on entity-encoded classes, comments,
+    # rawtext elements, or malformed tags so callers fall back to Nokogiri.
+    def count_mentioned_user_links(html)
+      return unless Native.respond_to?(:count_mentioned_user_links)
+      return unless utf8_compatible_html_string?(html)
+
+      Native.count_mentioned_user_links(html)
+    end
+
+    # Tier 1: SVG attribute value safety predicate matching
+    # `SvgIconScrubber.safe_attribute_value?(name, value)` without Ruby regex/string
+    # allocations.
+    def svg_safe_attribute_value(name, value)
+      return unless Native.respond_to?(:svg_safe_attribute_value)
+      return unless utf8_compatible_string?(name) && utf8_compatible_string?(value)
+
+      Native.svg_safe_attribute_value(name, value)
+    end
+
+    # Tier 2: Single-pass SVG icon sanitizer matching `SvgIconScrubber.sanitize(svg)`
+    # without `Loofah.html5_fragment` / `libxml2` DOM parses. Returns `nil` for
+    # out-of-domain markup (disallowed elements, attribute entities, unclosed tags,
+    # NBSP, CR/NUL, CDATA/PI) so `SvgIconScrubber` falls back to Loofah.
+    def sanitize_svg_icon(svg)
+      return unless Native.respond_to?(:sanitize_svg_icon)
+      return unless utf8_compatible_html_string?(svg)
+
+      Native.sanitize_svg_icon(svg)
+    end
+
+    # Tier 2: Single-pass SVG icon validator matching `SvgIconScrubber.valid_svg?(svg)`
+    # without `Loofah.html5_fragment` / `libxml2` DOM parses. Returns `nil` for
+    # out-of-domain markup so `SvgIconScrubber` falls back to Loofah.
+    def valid_svg_icon(svg)
+      return unless Native.respond_to?(:valid_svg_icon)
+      return unless utf8_compatible_html_string?(svg)
+
+      Native.valid_svg_icon(svg)
+    end
+
+    # Tier 1: Single-pass Rails 8 `simple_format(text)` implementation (default
+    # `sanitize: true`, `wrapper_tag: "p"`, empty `html_options`) without Loofah/Nokogiri
+    # DOM parses. Returns `nil` for out-of-domain HTML so callers fall back to Rails.
+    def simple_format_html(text)
+      return unless Native.respond_to?(:simple_format_html)
+      return "<p></p>" if text.nil?
+      return unless utf8_compatible_html_string?(text)
+
+      Native.simple_format_html(text)
+    end
+
+    # Tier 2: Fused single-pass kernel matching
+    # `ActionController::Base.helpers.sanitize(simple_format(text), tags: SIDEBAR)`.
+    # Eliminates two Loofah/Nokogiri DOM parses per profile sidebar field.
+    # Returns `nil` for out-of-domain HTML so callers fall back to Rails/Loofah.
+    def sanitized_sidebar(text)
+      return unless Native.respond_to?(:sanitized_sidebar)
+      return "<p></p>" if text.nil?
+      return unless utf8_compatible_html_string?(text)
+
+      Native.sanitized_sidebar(text)
+    end
+
+    # Tier 2: Single-pass HTML5 sanitizer matching
+    # `ApplicationController.helpers.sanitize(html, scrubber: CommentEmailScrubber.new)`.
+    # Performs O(1) stack-based bottom-up empty-element pruning and `<script>` subtree removal.
+    # Returns `nil` for out-of-domain HTML so callers fall back to `CommentEmailScrubber`.
+    def sanitize_comment_email(html)
+      return unless Native.respond_to?(:sanitize_comment_email)
+      return unless utf8_compatible_html_string?(html)
+
+      Native.sanitize_comment_email(html)
+    end
+
+    # Tier 1: Strips NUL bytes and leading UTF-8 BOM from raw embed HTML, returning the
+    # original Ruby String with zero allocations when the input is already clean.
+    def embed_html_clean_raw_string(raw)
+      return unless Native.respond_to?(:embed_html_clean_raw_string)
+      return unless utf8_compatible_html_string?(raw)
+
+      Native.embed_html_clean_raw_string(raw)
+    end
+
+    # Tier 1: Single-pass HTML5 element depth and node-count validator for
+    # `Pages::EmbedHtmlWrapper.validate_complexity`. Returns `:ok`, `:too_deep`,
+    # `:too_many_nodes`, or `nil` when out-of-domain HTML requires `Nokogiri::HTML5`.
+    def embed_html_validate_complexity(raw, max_depth:, max_nodes:)
+      return unless Native.respond_to?(:embed_html_validate_complexity)
+      return unless utf8_compatible_html_string?(raw)
+      return unless valid_i64_integer?(max_depth) && valid_i64_integer?(max_nodes)
+
+      Native.embed_html_validate_complexity(raw, max_depth, max_nodes)
+    end
+
+    # Tier 2: Single-pass HTML5 complexity checker, security sanitizer, and hardened
+    # standards-mode document wrapper for `Pages::EmbedHtmlWrapper#call`.
+    # Returns wrapped HTML String, `:too_complex`, or `nil` for `Nokogiri::HTML5` fallback.
+    def embed_html_sanitize_and_wrap(raw, csp_content:, base_css:, guard_bootstrap_js:, max_depth:, max_nodes:)
+      return unless Native.respond_to?(:embed_html_sanitize_and_wrap)
+      return unless utf8_compatible_html_string?(raw) &&
+        utf8_compatible_string?(csp_content) &&
+        utf8_compatible_string?(base_css) &&
+        utf8_compatible_string?(guard_bootstrap_js)
+      return unless valid_i64_integer?(max_depth) && valid_i64_integer?(max_nodes)
+
+      Native.embed_html_sanitize_and_wrap(raw, csp_content, base_css, guard_bootstrap_js, max_depth, max_nodes)
+    end
+
     private
 
     def utf8_compatible_string?(str)
       str.instance_of?(String) && (str.encoding == Encoding::UTF_8 || str.encoding == Encoding::US_ASCII)
+    end
+
+    def utf8_compatible_html_string?(str)
+      (str.instance_of?(String) ||
+        (defined?(ActiveSupport::SafeBuffer) && str.instance_of?(ActiveSupport::SafeBuffer))) &&
+        (str.encoding == Encoding::UTF_8 || str.encoding == Encoding::US_ASCII)
     end
 
     # `articles.video_duration_in_seconds` is a float column. Truncate finite Floats to

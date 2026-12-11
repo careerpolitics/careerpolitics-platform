@@ -6,6 +6,16 @@ RSpec.describe "/admin/moderation/reports" do
   let(:trusted_user)      { create(:user, :trusted) }
   let(:admin)             { create(:user, :super_admin) }
 
+  def create(name, *traits, **options)
+    return super(:user, :without_profile, *traits, profile_image: nil, **options) if name == :user
+
+    if name == :article
+      options[:with_tags] = false unless options.key?(:tag_list) || options.key?(:tags) || options.key?(:with_tags)
+      options[:with_main_image] = false unless options.key?(:main_image) || options.key?(:with_main_image)
+    end
+    super
+  end
+
   def collect_sql_queries(&block)
     queries = []
     callback = lambda do |*, payload|
@@ -19,19 +29,24 @@ RSpec.describe "/admin/moderation/reports" do
     let(:single_resource_admin) { create(:user, :single_resource_admin, resource: FeedbackMessage) }
 
     context "when the user is a single resource admin" do
-      it "renders with status 200" do
+      it "renders with status 200 and zero open flag reactions when none exist", :aggregate_failures do
         sign_in single_resource_admin
         get admin_reports_path
         expect(response).to have_http_status :ok
+        expect(response.body).to include("(0)")
       end
     end
 
-    context "when there is a vomit reaction on a user with score > -150 and created in the last two weeks" do
-      it "renders with status 200" do
-        trusted_user
-        # Assume User model has a score attribute
-        user.update!(score: -100) # Ensure the user's score is greater than -150
+    context "when filtering vomit reactions by recency and reactable score" do
+      it "counts and renders only recent reactions on users with score > -125", :aggregate_failures do
+        user.update!(score: -100)
+        stale_user = create(:user, score: -100)
+        low_score_user = create(:user, score: -200)
+
         create(:reaction, category: "vomit", reactable: user, user: trusted_user, created_at: 1.week.ago)
+        create(:reaction, category: "vomit", reactable: stale_user, user: trusted_user, created_at: 3.weeks.ago)
+        create(:reaction, category: "vomit", reactable: low_score_user, user: trusted_user, created_at: 1.week.ago)
+
         sign_in admin
         get admin_reports_path
         expect(response).to have_http_status :ok
@@ -40,63 +55,80 @@ RSpec.describe "/admin/moderation/reports" do
         get flag_reactions_admin_reports_path, params: { status: "Open" }
         expect(response).to have_http_status :ok
         expect(response.body).to include(user.username)
+        expect(response.body).not_to include(stale_user.username)
+        expect(response.body).not_to include(low_score_user.username)
       end
-
-      it "does not render if the reaction is older than two weeks" do
-        trusted_user
-        user.update!(score: -100)
-        create(:reaction, category: "vomit", reactable: user, user: trusted_user, created_at: 3.weeks.ago)
-        sign_in admin
-        get admin_reports_path
-        expect(response.body).to include("(0)")
-
-        get flag_reactions_admin_reports_path, params: { status: "Open" }
-        expect(response).to have_http_status :ok
-        expect(response.body).not_to include(user.username)
-      end
-
-      it "does not render if the reactable score is <= -150" do
-        trusted_user
-        user.update!(score: -200) # Ensure the user's score is less than or equal to -150
-        create(:reaction, category: "vomit", reactable: user, user: trusted_user, created_at: 1.week.ago)
-        sign_in admin
-        get admin_reports_path
-        expect(response.body).to include("(0)")
-
-        get flag_reactions_admin_reports_path, params: { status: "Open" }
-        expect(response).to have_http_status :ok
-        expect(response.body).not_to include(user.username)
-      end
-    end
-
-    it "escapes offender report messages in the admin view" do
-      offender = create(:user)
-      payload = %(<img src=x onerror="alert('xss-proof')">)
-      create(:feedback_message, :abuse_report, offender: offender, message: payload)
-
-      sign_in admin
-      get admin_reports_path
-
-      expect(response.body).to include(CGI.escapeHTML(payload))
-      expect(response.body).not_to include(payload)
     end
 
     context "when there are more than 25 reports" do
-      it "paginates the reports" do
-        create_list(:feedback_message, 26, :abuse_report, status: "Open") # rubocop:disable FactoryBot/ExcessiveCreateList
+      it "paginates the reports without running a COUNT(*) query", :aggregate_failures do
+        now = Time.current
+        FeedbackMessage.insert_all!(Array.new(26) do
+          {
+            feedback_type: "abuse-reports",
+            message: "this is spam",
+            category: "spam",
+            reported_url: "https://dev.to",
+            status: "Open",
+            created_at: now,
+            updated_at: now
+          }
+        end)
         sign_in admin
-        get admin_reports_path
+
+        queries = collect_sql_queries { get admin_reports_path }
+
         expect(response).to have_http_status :ok
         expect(response.body.scan(/id="accordion-\d+/).length).to eq(25)
+        expect(response.body).to include('rel="next"')
+        expect(queries.grep(/SELECT COUNT\(\*\) FROM "feedback_messages"/)).to be_empty
+
+        get admin_reports_path, params: { page: 2 }
+
+        expect(response).to have_http_status :ok
+        expect(response.body.scan(/id="accordion-\d+/).length).to eq(1)
+        expect(response.body).to include('rel="prev"')
       end
     end
 
-    it "preloads user roles and reported comment authors without per-report N+1 queries" do
+    it "caches the open flag reactions count across requests", :aggregate_failures do
+      memory_store = ActiveSupport::Cache::MemoryStore.new
+      allow(Rails).to receive(:cache).and_return(memory_store)
+      user.update!(score: 0)
+      create(:reaction, category: "vomit", reactable: user, user: trusted_user, created_at: 1.week.ago)
+      sign_in admin
+
+      first_queries = collect_sql_queries { get admin_reports_path }
+      expect(response.body).to include("(1)")
+      expect(first_queries.grep(/reactable_articles/).size).to eq(1)
+
+      second_queries = collect_sql_queries { get admin_reports_path }
+      expect(response.body).to include("(1)")
+      expect(second_queries.grep(/reactable_articles/)).to be_empty
+    end
+
+    it "skips email, note, and open flag reactions count queries when no reports match on non-Open tabs",
+       :aggregate_failures do
+      sign_in admin
+      queries = collect_sql_queries { get admin_reports_path, params: { status: "Resolved" } }
+
+      expect(response).to have_http_status :ok
+      expect(queries.grep(/FROM "ahoy_messages"/)).to be_empty
+      expect(queries.grep(/FROM "notes"/)).to be_empty
+      expect(queries.grep(/reactable_articles/)).to be_empty
+    end
+
+    it "escapes offender messages, trims reported article columns, and preloads roles/comment authors",
+       :aggregate_failures do
       offender = create(:user)
       reported_user = create(:user, :warned)
-      article = create(:article, user: offender, main_image: nil)
+      article = create(:article, user: offender)
       comment = create(:comment, user: offender, commentable: article)
+      payload = %(<img src=x onerror="alert('xss-proof')">)
 
+      create(:feedback_message, :abuse_report,
+             reporter: trusted_user, offender: offender, reported: article,
+             reported_url: article.path, message: payload, status: "Open")
       create(:feedback_message, :abuse_report,
              reporter: user, offender: offender, reported: reported_user,
              reported_url: "/#{reported_user.username}", status: "Open")
@@ -106,19 +138,38 @@ RSpec.describe "/admin/moderation/reports" do
 
       sign_in admin
       queries = collect_sql_queries { get admin_reports_path }
+      article_preload_queries = queries.grep(/FROM "articles" WHERE "articles"\."id"/)
 
       expect(response).to have_http_status :ok
+      expect(response.body).to include(CGI.escapeHTML(payload))
+      expect(response.body).not_to include(payload)
+      expect(response.body).to include(article.title)
       expect(response.body).to include("Warned")
       expect(response.body).to include(comment.path)
+      expect(article_preload_queries).not_to be_empty
+      expect(article_preload_queries.grep(/body_markdown|processed_html|\*/)).to be_empty
       expect(queries.grep(/SELECT COUNT\(\*\) FROM "roles"/)).to be_empty
     end
 
-    it "skips the open flag reactions count query on non-Open tabs" do
+    it "maps legacy _cont search keys onto _i_cont and prefers explicit _i_cont values", :aggregate_failures do
+      legacy = create(:feedback_message, :abuse_report, reported_url: "https://example.com/Legacy-Match",
+                                                        status: "Open")
+      newer = create(:feedback_message, :abuse_report, reported_url: "https://example.com/newer", status: "Open")
       sign_in admin
-      queries = collect_sql_queries { get admin_reports_path, params: { status: "Resolved" } }
 
-      expect(response).to have_http_status :ok
-      expect(queries.grep(/reactable_articles/)).to be_empty
+      get admin_reports_path, params: { q: { reported_url_cont: "legacy-match" } }
+
+      html = Nokogiri::HTML(response.body)
+      expect(html.at_css('input[name="q[reported_url_i_cont]"]')["value"]).to eq("legacy-match")
+      expect(html.at_css("#edit_feedback_message_#{legacy.id}")).to be_present
+      expect(html.at_css("#edit_feedback_message_#{newer.id}")).to be_nil
+
+      get admin_reports_path, params: { q: { reported_url_cont: "legacy", reported_url_i_cont: "NEWER" } }
+
+      html = Nokogiri::HTML(response.body)
+      expect(html.at_css('input[name="q[reported_url_i_cont]"]')["value"]).to eq("NEWER")
+      expect(html.css("form[id^='edit_feedback_message_']").pluck("id"))
+        .to contain_exactly("edit_feedback_message_#{newer.id}")
     end
   end
 
@@ -143,42 +194,35 @@ RSpec.describe "/admin/moderation/reports" do
       sign_in single_resource_admin
     end
 
-    it "renders the flag reactions list template" do
-      get flag_reactions_admin_reports_path
+    it "renders the partial with user, comment, and trimmed article reactions without N+1 queries",
+       :aggregate_failures do
+      flagged_user = create(:user, score: 0)
+      comment_author = create(:user, score: 0)
+      article = create(:article, user: comment_author, score: 0)
+      comment = create(:comment, user: comment_author, commentable: article, score: 0)
+
+      create(:reaction, category: "vomit", status: "valid", reactable: flagged_user,
+                        user: trusted_user, created_at: 1.week.ago)
+      create(:reaction, category: "vomit", status: "confirmed", reactable: flagged_user,
+                        user: admin, created_at: 2.days.ago)
+      create(:reaction, category: "vomit", status: "valid", reactable: comment,
+                        user: trusted_user, created_at: 1.week.ago)
+      create(:reaction, category: "vomit", status: "valid", reactable: article,
+                        user: trusted_user, created_at: 1.week.ago)
+
+      queries = collect_sql_queries { get flag_reactions_admin_reports_path }
+      article_preload_queries = queries.grep(/FROM "articles" WHERE "articles"\."id"/)
+
       expect(response).to have_http_status :ok
       expect(response).to render_template(partial: "admin/feedback_messages/_flag_reactions_list")
-    end
-
-    context "when there is a vomit reaction on a user with score > -125" do
-      it "includes the reaction info" do
-        user.update!(score: 0)
-        create(:reaction, category: "vomit", reactable: user, user: trusted_user, created_at: 1.week.ago)
-        get flag_reactions_admin_reports_path, params: { status: "Open" }
-        expect(response.body).to include(user.username)
-      end
-
-      it "renders flagged user and comment reactions without per-row role or vomit N+1 queries" do
-        flagged_user = create(:user, score: 0)
-        comment_author = create(:user, score: 0)
-        article = create(:article, user: comment_author, main_image: nil)
-        comment = create(:comment, user: comment_author, commentable: article, score: 0)
-
-        create(:reaction, category: "vomit", status: "valid", reactable: flagged_user,
-                          user: trusted_user, created_at: 1.week.ago)
-        create(:reaction, category: "vomit", status: "confirmed", reactable: flagged_user,
-                          user: admin, created_at: 2.days.ago)
-        create(:reaction, category: "vomit", status: "valid", reactable: comment,
-                          user: trusted_user, created_at: 1.week.ago)
-
-        queries = collect_sql_queries { get flag_reactions_admin_reports_path, params: { status: "Open" } }
-
-        expect(response).to have_http_status :ok
-        expect(response.body).to include(flagged_user.username)
-        expect(response.body).to include("Flagged")
-        expect(response.body).to include(comment.path)
-        expect(queries.grep(/SELECT COUNT\(\*\) FROM "roles"/)).to be_empty
-        expect(queries.grep(/SELECT 1 AS one FROM "reactions"/)).to be_empty
-      end
+      expect(response.body).to include(flagged_user.username)
+      expect(response.body).to include("Flagged")
+      expect(response.body).to include(comment.path)
+      expect(response.body).to include(article.title)
+      expect(article_preload_queries).not_to be_empty
+      expect(article_preload_queries.grep(/body_markdown|processed_html|\*/)).to be_empty
+      expect(queries.grep(/SELECT COUNT\(\*\) FROM "roles"/)).to be_empty
+      expect(queries.grep(/SELECT 1 AS one FROM "reactions"/)).to be_empty
     end
   end
 

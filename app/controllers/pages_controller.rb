@@ -30,6 +30,10 @@ class PagesController < ApplicationController
     when "js"
       @marked_for_same_origin_verification = false
       render plain: @page.body_html, content_type: "text/javascript"
+    else
+      if agent_page_request?
+        render_agent_page(AgentPages::Builders::PageBuilder.build(page: @page, canonical_url: canonical_agent_url))
+      end
     end
   end
 
