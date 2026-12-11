@@ -21,13 +21,13 @@ module Notifications
         user_ids = Set.new(comment_user_ids + subscribed_notification_user_ids)
         user_ids.delete(comment.user_id)
 
-        recipient_ids = user_ids.to_a
+        recipient_ids = filter_visible_recipient_ids(user_ids.to_a)
         deliver_user_notifications(recipient_ids) if recipient_ids.any?
 
         # Send enhanced push notification using UnifiedNotifier
         send_push_notification(recipient_ids)
 
-        return unless comment.commentable.organization_id
+        return unless comment.commentable.organization_id && publicly_visible?
 
         Notification.create(
           organization_id: comment.commentable.organization_id,
@@ -157,7 +157,22 @@ module Notifications
         end
       end
 
+      def publicly_visible?
+        return @publicly_visible if defined?(@publicly_visible)
 
+        @publicly_visible = NotificationSubscription.notifiable_visible_to?(comment, nil)
+      end
+
+      def filter_visible_recipient_ids(recipient_ids)
+        return [] if recipient_ids.empty?
+        return recipient_ids if publicly_visible?
+
+        NotificationSubscription.visible_recipient_ids(
+          comment,
+          recipient_ids,
+          publicly_visible: false,
+        )
+      end
     end
   end
 end
